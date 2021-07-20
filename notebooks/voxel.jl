@@ -4,6 +4,9 @@
 using Markdown
 using InteractiveUtils
 
+# ╔═╡ 225454de-b8ee-456e-b6bb-10825ebe26a7
+using LinearAlgebra
+
 # ╔═╡ 0d3695b3-750b-42e5-9300-00b19bea3680
 begin
 	using Random
@@ -81,10 +84,13 @@ md"""
 """
 
 # ╔═╡ 7528c6c2-0e74-43b9-80a8-65202853e687
-spatial_smoothness_coeff = 0.1
+ℓ = 1.0
 
 # ╔═╡ cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
-covariance_scale = 1e8
+σ2 = 10.0
+
+# ╔═╡ 2d8c6f27-074d-4b4e-8659-eadf2fd871a0
+kernel(δ) = σ2 * exp(-δ^2 / (2*ℓ^2))
 
 # ╔═╡ ae8342ba-22d3-4497-a57e-7690dc25c105
 md"""
@@ -313,27 +319,19 @@ dims = size(first(counts))
 # ╔═╡ 6a8d91b7-2ff0-4b51-bbad-49d2b15c3cb3
 V = prod(dims)
 
-# ╔═╡ 705c8ded-61e4-46bd-b3e9-600eb04a9da7
+# ╔═╡ 1a9da938-90a4-43e8-b00b-4672fa1c57c2
 begin
-	# TODO Capture 3 dimensions of spatial smoothness
+	Q = zeros(V, V)
+	inds = CartesianIndices(dims)
 	
-	Q = float.(Matrix(I, V, V))
-	
-	for v in 2:V
-		Q[v-1, v] = spatial_smoothness_coeff
-		Q[v, v-1] = Q[v-1, v]
+	for (i1, i2) in Iterators.product(1:V, 1:V)
+		dist = norm(Tuple(inds[i1] - inds[i2]))
+		Q[i1, i2] = kernel(dist)
 	end
 	
-	Q = Q'Q
-	Q /= maximum(Q)
-	Q *= covariance_scale
-end;
-
-# ╔═╡ 225454de-b8ee-456e-b6bb-10825ebe26a7
-begin
-	using LinearAlgebra
+	invQ = inv(Q)
 	
-	eigmax(inv(Q)), eigmin(inv(Q))
+	eigmax(Q), eigmax(invQ)
 end
 
 # ╔═╡ 8efbc23a-f6eb-4653-b5e2-e800c44c6dcb
@@ -350,7 +348,6 @@ mean(N_obs[1, :])
 # ╔═╡ e3f21e00-6600-4fc4-923e-65e838cd0474
 begin
 	α = [sum(N_obs[:, v]) + 1 for v in 1:V] / M
-	invQ = inv(Q)
 	
 	obj = (a, w) -> logprob(a, w, N_obs, drugs, T, invQ, α)
 	grad = (da, dw, a, w) -> ∇logprob!(da, dw, a, w, N_obs, drugs, T, invQ, α)
@@ -416,7 +413,8 @@ end
 # ╠═225454de-b8ee-456e-b6bb-10825ebe26a7
 # ╠═7528c6c2-0e74-43b9-80a8-65202853e687
 # ╠═cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
-# ╠═705c8ded-61e4-46bd-b3e9-600eb04a9da7
+# ╠═2d8c6f27-074d-4b4e-8659-eadf2fd871a0
+# ╠═1a9da938-90a4-43e8-b00b-4672fa1c57c2
 # ╟─ae8342ba-22d3-4497-a57e-7690dc25c105
 # ╠═e3f21e00-6600-4fc4-923e-65e838cd0474
 # ╠═35ab93f7-e79a-4092-b139-fa1088351ef2

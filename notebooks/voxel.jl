@@ -81,15 +81,18 @@ md"""
 """
 
 # ╔═╡ 7528c6c2-0e74-43b9-80a8-65202853e687
-spatial_smoothness_coeff = 0.5
+spatial_smoothness_coeff = 0.1
 
 # ╔═╡ cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
-covariance_scale = 5
+covariance_scale = 1e8
 
 # ╔═╡ ae8342ba-22d3-4497-a57e-7690dc25c105
 md"""
 ### Inference
 """
+
+# ╔═╡ 5f5940a2-f327-4989-9169-b23e8ec3a8d7
+test_mouse = 1
 
 # ╔═╡ b32825ac-6e3d-4308-8914-4a6ea8669ad1
 md"""
@@ -114,66 +117,93 @@ begin
 		
 		D_Q = MvNormal(zeros(V), Q)
 		
-		a = rand(D_Q, K)
-		w = rand(D_Q, D)
+		a = Matrix(rand(D_Q, K)')
+		w = Matrix(rand(D_Q, D)')
 		
 		return VoxelModel(Q, a, w)
 	end
-	
-	function sample(model::VoxelModel, drugs, T)
-		# Unpack model
-		Q, a, w = model.Q, model.a, model.w
-		
-		# Load dimensions
-		M = length(drugs)
-		V = size(Q, 1)
-		
-		@show size(w), size(a)
-		
-		N = zeros(V, M)
-		for m in 1:M
-			for v in 1:V
-				
-				λ_mv = w[v, drugs[m]] + T[m, :]' * a[v, :]
-				N[v, m] = rand(Poisson(exp(λ_mv)))
-				
-			end
-		end
-		
-		return N
+end
+
+# ╔═╡ c87e6c62-8f34-406a-9845-69bc2267d4a5
+function sample(model::VoxelModel, drugs, T, α)
+	# Unpack model
+	Q, a, w = model.Q, model.a, model.w
+
+	# Load dimensions
+	M = length(drugs)
+	V = size(Q, 1)
+
+	N = zeros(M, V)
+	for (m, v) in Iterators.product(1:M, 1:V)
+		@views λ_mv = w[drugs[m], v] + T[:, m]' * a[:, v]
+		N[m, v] = rand(Poisson(α[v] * exp(λ_mv)))
 	end
+
+	return N
 end
 
 # ╔═╡ e39c9d5c-1201-41d3-b96e-74dd92c9edc7
-function logprob(a, w, N, drugs, T, Q, α)
+function logprob(a, w, N, drugs, T, invQ, α)
 	# Unpack dimensions
-	V, K = size(a)
-	V, D = size(w)
-	V, M = size(N)
+	K, V = size(a)
+	D, V = size(w)
+	M, V = size(N)
 	
-	scale = maximum(α)
-	@show scale*V
-	
+	scale = V*M  #sum(N)	
 	
 	lp = 0.0
 	# Compute likelihood term
-	for m in 1:M
+	@inbounds for (m, v) in Iterators.product(1:M, 1:V)
 		dm = drugs[m]
-		for v in 1:V
-			log_λmv = w[v, dm] + T[m, :]'a[v, :]
-			lp += N[v, m] * log_λmv - α[v] * exp(log_λmv) / scale
-		end
+		@views log_λmv = w[dm, v] + T[:, m]'a[:, v]
+		lp += (N[m, v] * log_λmv - α[v] * exp(log_λmv)) / scale
 	end
 	
 	# Compute prior
 	for k in 1:K
-		lp -= (1/2) * a[:, k]' * Q * a[:, k] / scale
+		lp -= (1/2) * a[k, :]' * invQ * a[k, :] / scale
 	end
 	for d in 1:D
-		lp -= (1/2) * w[:, d]' * Q * w[:, d] / scale
+		lp -= (1/2) * w[d, :]' * invQ * w[d, :] / scale
 	end
 	
 	return lp
+end
+
+# ╔═╡ db89866b-dde0-4ae8-a27b-e95f316743c6
+function ∇logprob!(da, dw, a, w, N, drugs, T, invQ, α)
+	# Unpack dimensions
+	K, V = size(a)
+	D, V = size(w)
+	M, V = size(N)
+	
+	scale = V*M
+	
+	da .= 0
+	dw .= 0
+	
+	# Likelihood term
+	@inbounds for (m, v) in Iterators.product(1:M, 1:V)
+		dm = drugs[m]
+		@views log_λmv = w[dm, v] + T[:, m]'a[:, v]
+			
+		dw[dm, v] += (N[m, v] - α[v] * exp(log_λmv)) / scale
+		@views @. da[:, v] += T[:, m] * (N[m, v] - α[v] * exp(log_λmv)) / scale
+	end
+	
+	# Prior term
+	da -= a * invQ / scale
+	dw -= w * invQ / scale
+	
+	return da, dw
+end
+
+# ╔═╡ d166bf60-5863-4671-8031-776c56f5d62e
+function ∇logprob(a, w, N, drugs, T, invQ, α)
+	da = zeros(size(A))
+	dw = zeros(size(W))
+	
+	return ∇logprob!(da, dw, a, w, N, drugs, T, invQ, α)
 end
 
 # ╔═╡ f6b3c7e3-8ee0-4c93-9260-e19ca5a41a83
@@ -186,28 +216,29 @@ $\max_{a, w}\quad \log p(a, w \mid N) \propto \log p(N \mid a, w) + \log p(a, w)
 
 The first term is given by,
 
-$\log p(N \mid a, w) = \sum_{m, v} N_{mv} \log( \alpha_v \lambda_{mv}) - \alpha_v \lambda_{mv} - \log(N_{mv}).$
+$\log p(N \mid a, w) = \sum_{m, v} N_{mv} \log( \alpha_v \lambda_{mv}) - \alpha_v \lambda_{mv} - \log(N_{mv}!).$
 
-The first occurence of $\alpha_m$ and third term ($\log N_{mv}$) are constant and can be dropped from the optimization problem. This then simplifies to,
+The first occurence of $\alpha_m$ and third term ($\log N_{mv}!$) are constant and can be dropped from the optimization problem. This then simplifies to,
 
 $\log p(N \mid a, w) = \sum_{m, v} \left[ N_{mv} (w_{d_m, v} + T_m^\top a_v ) - \alpha_v \exp(w_{d_m, v} + T_m^\top a_v) \right].$
 
 Note that this problem is separable across all $V$ voxels. The second term is,
 
-$\log p(a, w) \propto -\frac{1}{2} \sum_k a_k^\top Q a_k - \frac{1}{2} \sum_d w_d^\top Q w_d.$
+$\log p(a, w) \propto -\frac{1}{2} \sum_k a_k^\top Q^{-1} a_k - \frac{1}{2} \sum_d w_d^\top Q^{-1} w_d.$
 
 This problem is concave, and can be solved efficiently using convex optimization.
 """
 
 # ╔═╡ 356062c8-98d6-4669-a4d4-eeac27d333dd
-function descent!(model, obj, η, num_iter; δ=1e-5)
+function descent!(model, obj, grad!, η, num_iter; δ=1e-4)
 	obj_hist = [obj(model.a, model.w)]
 	
+	da, dw = zeros(size(model.a)), zeros(size(model.w))
 	for _ in 1:num_iter
-		da, dw = gradient(obj, model.a, model.w)
+		grad!(da, dw, model.a, model.w)
 	
-		@. model.a = max.(δ, model.a + η*da)
-		@. model.w = max.(δ, model.w + η*dw)
+		@. model.a += η*da
+		@. model.w += η*dw
 		
 		push!(obj_hist, obj(model.a, model.w))
 	end
@@ -263,8 +294,8 @@ drugs = rand(RNG(1), 1:D, M)
 
 # ╔═╡ e97cc873-143b-4fef-8836-02276f665203
 begin
-	T = rand(M, K)
-	T ./= sum(T, dims=2)
+	T = rand(K, M)
+	T ./= sum(T, dims=1)
 	T .*= total_time
 end;
 
@@ -298,50 +329,63 @@ begin
 	Q *= covariance_scale
 end;
 
+# ╔═╡ 225454de-b8ee-456e-b6bb-10825ebe26a7
+begin
+	using LinearAlgebra
+	
+	eigmax(inv(Q)), eigmin(inv(Q))
+end
+
 # ╔═╡ 8efbc23a-f6eb-4653-b5e2-e800c44c6dcb
 begin
-	N_obs = zeros(V, M)
+	N_obs = zeros(M, V)
 	for m in 1:M
-		N_obs[:, m] .= reshape(counts[m], :)
+		N_obs[m, :] .= reshape(counts[m], :)
 	end
 end;
 
 # ╔═╡ d78f2bc8-6625-403b-b94a-ac57e2d7ab7d
-mean(N_obs[:, 1])
+mean(N_obs[1, :])
 
 # ╔═╡ e3f21e00-6600-4fc4-923e-65e838cd0474
 begin
-	α = [sum(N_obs[v, :]) + 1 for v in 1:V] / M
-	obj = (a, w) -> logprob(a, w, N_obs, drugs, T, Q, α)
+	α = [sum(N_obs[:, v]) + 1 for v in 1:V] / M
+	invQ = inv(Q)
 	
-	η = 2e-5
-	num_iter = 30
+	obj = (a, w) -> logprob(a, w, N_obs, drugs, T, invQ, α)
+	grad = (da, dw, a, w) -> ∇logprob!(da, dw, a, w, N_obs, drugs, T, invQ, α)
+
+	
+	η = 0.1
+	num_iter = 100
 end;
 
 # ╔═╡ 35ab93f7-e79a-4092-b139-fa1088351ef2
-begin
-	Random.seed!(1234)
+begin	
+	# Initialize model
 	model = VoxelModel(Q, K, D);
-	obj_hist = descent!(model, obj, η, num_iter)
+	model.a .= 0
+	model.w .= 0
+	
+	obj_hist = descent!(model, obj, grad, η, num_iter)
 end;
 
 # ╔═╡ 36c57ed0-41e6-438a-8650-0fea071393f5
 plot(obj_hist, lw=4, label=nothing, size=(600, 100))
 
 # ╔═╡ c5975c6f-96a4-4d72-8c2d-47ac8277cebc
-# Sample from model
-N_sample = sample(model, drugs, T);
+N_sample = sample(model, drugs, T, α);
 
 # ╔═╡ d4a826e0-4e53-4474-bf28-5a2504b1c9cb
 plt1 = heatmap(
-	sum(first(counts)[:, :, 1:5], dims=3)[:, :, 1]', 
+	sum(counts[test_mouse][:, :, 1:5], dims=3)[:, :, 1]', 
 	title="mouse $(first(MICE_IDS)), top brain"
 )
 
 # ╔═╡ 352e6f3c-59d4-412d-b0bf-97fc220413c4
 begin
 	plt2 = heatmap(
-		sum(reshape(N_sample[:, 1], dims...)[:, :, 1:5], dims=3)[:, :, 1]', 
+		sum(reshape(N_sample[test_mouse, :], dims...)[:, :, 1:5], dims=3)[:, :, 1]', 
 		title="sample from posterior", clim=(0, Inf)
 	)
 	plot(plt1, plt2, layout=(1, 2), size=(650, 200))
@@ -369,6 +413,7 @@ end
 # ╠═d4a826e0-4e53-4474-bf28-5a2504b1c9cb
 # ╟─fc96e3f0-32f3-4fcc-8dde-badec319ec85
 # ╟─d5ad458e-d887-4d0c-a35a-afd1942dd957
+# ╠═225454de-b8ee-456e-b6bb-10825ebe26a7
 # ╠═7528c6c2-0e74-43b9-80a8-65202853e687
 # ╠═cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
 # ╠═705c8ded-61e4-46bd-b3e9-600eb04a9da7
@@ -377,13 +422,17 @@ end
 # ╠═35ab93f7-e79a-4092-b139-fa1088351ef2
 # ╠═36c57ed0-41e6-438a-8650-0fea071393f5
 # ╠═c5975c6f-96a4-4d72-8c2d-47ac8277cebc
+# ╠═5f5940a2-f327-4989-9169-b23e8ec3a8d7
 # ╠═352e6f3c-59d4-412d-b0bf-97fc220413c4
 # ╟─b32825ac-6e3d-4308-8914-4a6ea8669ad1
 # ╟─da5b6f22-6aa1-4f80-8071-2ed38d542ff8
-# ╟─edd8eac7-4dc3-4300-8d8b-ee6c69b899ab
+# ╠═edd8eac7-4dc3-4300-8d8b-ee6c69b899ab
+# ╠═c87e6c62-8f34-406a-9845-69bc2267d4a5
 # ╠═e39c9d5c-1201-41d3-b96e-74dd92c9edc7
+# ╠═db89866b-dde0-4ae8-a27b-e95f316743c6
+# ╠═d166bf60-5863-4671-8031-776c56f5d62e
 # ╟─f6b3c7e3-8ee0-4c93-9260-e19ca5a41a83
-# ╟─356062c8-98d6-4669-a4d4-eeac27d333dd
+# ╠═356062c8-98d6-4669-a4d4-eeac27d333dd
 # ╟─41a2a856-ca4d-474c-82bb-f731f52bda09
 # ╠═0d3695b3-750b-42e5-9300-00b19bea3680
 # ╠═22083ca4-e7ed-11eb-1011-dd7e7368840e

@@ -79,7 +79,7 @@ md"""
 """
 
 # ╔═╡ 7528c6c2-0e74-43b9-80a8-65202853e687
-ℓ = 1.0
+ℓ = 2
 
 # ╔═╡ cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
 σ2 = 10.0
@@ -93,7 +93,7 @@ md"""
 """
 
 # ╔═╡ 5f5940a2-f327-4989-9169-b23e8ec3a8d7
-test_mouse = 4
+test_mouse = 1
 
 # ╔═╡ b32825ac-6e3d-4308-8914-4a6ea8669ad1
 md"""
@@ -338,6 +338,9 @@ begin
 	
 	eigmax(Q), eigmax(invQ)
 end
+
+# ╔═╡ 20b9d3df-0f4f-4111-8c44-2de16e6b0362
+heatmap(Q)
 
 # ╔═╡ 8efbc23a-f6eb-4653-b5e2-e800c44c6dcb
 begin
@@ -1513,6 +1516,7 @@ version = "0.9.1+5"
 # ╠═cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
 # ╠═2d8c6f27-074d-4b4e-8659-eadf2fd871a0
 # ╠═1a9da938-90a4-43e8-b00b-4672fa1c57c2
+# ╠═20b9d3df-0f4f-4111-8c44-2de16e6b0362
 # ╟─ae8342ba-22d3-4497-a57e-7690dc25c105
 # ╠═e3f21e00-6600-4fc4-923e-65e838cd0474
 # ╠═35ab93f7-e79a-4092-b139-fa1088351ef2

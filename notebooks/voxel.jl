@@ -35,19 +35,13 @@ md"""
 ### Drug condition data
 """
 
-# ╔═╡ 95168ece-295d-4715-947e-bc4e07323316
-D = 2
+# ╔═╡ 4c7ca773-3b76-4f91-a563-9923f62697ca
+D=10
 
 # ╔═╡ 5d335b70-c076-4ddb-a8fc-697e836e2005
 md"""
 ### Behavioral syllable data
 """
-
-# ╔═╡ 981f2fa7-51dc-4cb1-b307-b620807e069a
-K = 10
-
-# ╔═╡ c68d16e8-fef3-422e-bdf8-e814e0d43047
-total_time = 1.0
 
 # ╔═╡ fc16c6bc-14da-449b-913e-2dff6cc366d1
 md"""
@@ -99,7 +93,7 @@ md"""
 """
 
 # ╔═╡ 5f5940a2-f327-4989-9169-b23e8ec3a8d7
-test_mouse = 1
+test_mouse = 4
 
 # ╔═╡ b32825ac-6e3d-4308-8914-4a6ea8669ad1
 md"""
@@ -277,7 +271,7 @@ end;
 begin
 	utils = ingredients("../src/utils.jl")
 	
-	load_cfos_data, voxelize, load_moseq_data = utils.load_cfos_data, utils.voxelize, utils.load_moseq_data
+	load_cfos_data, voxelize, load_moseq_data, process_moseq_data, get_drug_condition = utils.load_cfos_data, utils.voxelize, utils.load_moseq_data, utils.process_moseq_data, utils.get_drug_condition
 	CFOS_DIMS, MICE_IDS = utils.CFOS_DIMS, utils.MICE_IDS
 end;
 
@@ -296,18 +290,25 @@ end
 # ╔═╡ 6f82603d-4cec-4f6a-a3c7-076a3b03afba
 "Example coordindate: $(first(zip(xyz[1]...)))"
 
-# ╔═╡ 4bf96a86-b032-4a1f-8f9f-d757ebfa5b56
-drugs = rand(RNG(1), 1:D, M)
-
-# ╔═╡ e97cc873-143b-4fef-8836-02276f665203
-begin
-	T = rand(K, M)
-	T ./= sum(T, dims=1)
-	T .*= total_time
-end;
+# ╔═╡ 4d7fac78-0288-4616-94e6-7237ff3b00e3
+begin 
+	drugs = zeros(M)
+	for (m,ID) in enumerate(MICE_IDS)
+		drugs[m] = get_drug_condition(string(lstrip(ID,'0')))
+	end
+	drugs = convert.(Int,drugs)
+end
 
 # ╔═╡ da0ce1a5-090c-40d6-8f93-b8947de8e5fd
-labels, usage = load_moseq_data();
+begin
+	moseq_df, syllable_df = load_moseq_data()
+	syllable_summary = process_moseq_data(syllable_df)
+	K = maximum(syllable_df.syllable)+1
+	T = zeros(K,length(MICE_IDS))
+	for (m,ID) in enumerate(MICE_IDS)
+		T[:,m] = syllable_summary[lstrip(ID,'0')];
+	end
+end
 
 # ╔═╡ adefe3ea-955f-4518-8925-2a6e223f530a
 begin
@@ -1493,12 +1494,9 @@ version = "0.9.1+5"
 # ╠═56d1f714-770b-427d-b1fc-ed2ef317d038
 # ╠═6f82603d-4cec-4f6a-a3c7-076a3b03afba
 # ╟─3ee26424-778a-422d-8fd2-ecd7b1f05e90
-# ╠═95168ece-295d-4715-947e-bc4e07323316
-# ╠═4bf96a86-b032-4a1f-8f9f-d757ebfa5b56
+# ╠═4c7ca773-3b76-4f91-a563-9923f62697ca
+# ╠═4d7fac78-0288-4616-94e6-7237ff3b00e3
 # ╟─5d335b70-c076-4ddb-a8fc-697e836e2005
-# ╠═981f2fa7-51dc-4cb1-b307-b620807e069a
-# ╠═c68d16e8-fef3-422e-bdf8-e814e0d43047
-# ╠═e97cc873-143b-4fef-8836-02276f665203
 # ╠═da0ce1a5-090c-40d6-8f93-b8947de8e5fd
 # ╟─fc16c6bc-14da-449b-913e-2dff6cc366d1
 # ╠═7a5a4a75-d6f6-4cf3-87bd-c6eed32bde4c

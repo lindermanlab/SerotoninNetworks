@@ -4,21 +4,34 @@
 using Markdown
 using InteractiveUtils
 
+# This Pluto notebook uses @bind for interactivity. When running this notebook outside of Pluto, the following 'mock version' of @bind gives bound variables a default value (instead of an error).
+macro bind(def, element)
+    quote
+        local el = $(esc(element))
+        global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : missing
+        el
+    end
+end
+
+# ╔═╡ 69abc932-c7b3-4149-8e1b-d377c118e9ac
+using NPZ
+
+# ╔═╡ 225454de-b8ee-456e-b6bb-10825ebe26a7
+using LinearAlgebra
+
 # ╔═╡ 0d3695b3-750b-42e5-9300-00b19bea3680
 begin
-	using Revise
+	using Clustering
 	using Random
 	using Plots
 	using Distributions
-	using Zygote
+	using NRRD, FileIO
+	using PlutoUI
 	
 	using LinearAlgebra: I
 	
 	RNG = k -> MersenneTwister(k)
 end
-
-# ╔═╡ 225454de-b8ee-456e-b6bb-10825ebe26a7
-using LinearAlgebra
 
 # ╔═╡ d6aba287-2a37-4d41-94c4-2f7dfe9e8582
 md"""
@@ -35,13 +48,28 @@ md"""
 ### Drug condition data
 """
 
-# ╔═╡ 4c7ca773-3b76-4f91-a563-9923f62697ca
-D=10
-
 # ╔═╡ 5d335b70-c076-4ddb-a8fc-697e836e2005
 md"""
 ### Behavioral syllable data
 """
+
+# ╔═╡ cc38698c-f164-4594-8248-eedaabe1711f
+modelpath = "../data/behaviour/model.npz"
+
+# ╔═╡ 5f5f7887-3433-4794-908b-25493cce476e
+moseq_model = NPZ.npzread(modelpath);
+
+# ╔═╡ f33464f2-96ad-4385-b1cb-2147cdd2328a
+moseq_model["labels"]
+
+# ╔═╡ 8f0bc060-ca31-42ee-adfb-879290c5e17b
+K = 5
+
+# ╔═╡ 8000a2de-6dca-44e2-8786-76ba4a0f7d24
+function make_behavioral_data(T_full, K)
+	kmeans_result = kmeans(T_full', K)
+	return Matrix(kmeans_result.centers')
+end
 
 # ╔═╡ fc16c6bc-14da-449b-913e-2dff6cc366d1
 md"""
@@ -49,7 +77,7 @@ md"""
 """
 
 # ╔═╡ 7a5a4a75-d6f6-4cf3-87bd-c6eed32bde4c
-voxel_size = 200;
+voxel_size = 100;
 
 # ╔═╡ fc96e3f0-32f3-4fcc-8dde-badec319ec85
 md"""
@@ -79,21 +107,83 @@ md"""
 """
 
 # ╔═╡ 7528c6c2-0e74-43b9-80a8-65202853e687
-ℓ = 2
+ℓ = 1
 
 # ╔═╡ cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
-σ2 = 10.0
+σ2 = 1e6
 
 # ╔═╡ 2d8c6f27-074d-4b4e-8659-eadf2fd871a0
 kernel(δ) = σ2 * exp(-δ^2 / (2*ℓ^2))
+
+# ╔═╡ c112ac6e-9a59-4179-8740-d901368e28ff
+function fast_eigmax(A; num_iter=100)
+	v = randn(size(A, 1))
+	v ./= norm(v)
+	
+	v_new = copy(v)  # For minimal memory footprint
+	
+	for iter in 1:num_iter
+		# v = A * v
+		# v ./= norm(v)
+		mul!(v_new, A, v)
+		v .= v_new
+		v ./= norm(v)
+	end
+	
+	return norm(A*v)
+end
+
+# ╔═╡ a6abe542-892a-4cfd-8524-86027be9698c
+function covariance_matrix(V, dims, ℓ, σ2, kernel)
+	Q = zeros(V, V)
+	inds = CartesianIndices(dims)
+	
+	@inbounds for (i1, i2) in Iterators.product(1:V, 1:V)
+		dist = norm(Tuple(inds[i1] - inds[i2]))
+		Q[i1, i2] = kernel(dist)
+	end
+	
+	return Q
+end
 
 # ╔═╡ ae8342ba-22d3-4497-a57e-7690dc25c105
 md"""
 ### Inference
 """
 
-# ╔═╡ 5f5940a2-f327-4989-9169-b23e8ec3a8d7
-test_mouse = 1
+# ╔═╡ 6278bd04-7961-4c55-bfbd-2a0ed6ca0ead
+num_train = 8
+
+# ╔═╡ 5ba23aaf-67ea-4245-a804-754384c80751
+K_model = 5
+
+# ╔═╡ baf91f83-9ecf-4804-ae18-d64da672d299
+K_sweep = 1:20
+
+# ╔═╡ db42113d-3a57-4a6a-88dd-8a6bae6ba3bf
+seeds = 1:3
+
+# ╔═╡ 21d3ea3c-1b42-459a-a36d-0fa930a82438
+@bind K_analyze Slider(K_sweep)
+
+# ╔═╡ 94674e8e-935b-49c4-a1fb-774ccc575d24
+K_analyze
+
+# ╔═╡ bd7717d5-4d86-47c7-b9d2-d62bfb8daa01
+md"""
+## Analyze results
+"""
+
+# ╔═╡ f38c7447-3ef6-4b1f-b07b-19b08f2837eb
+theme(:default, titlefont=(:Times, 8), guidefont=(:Times, 8), tickfont=(:Times, 8))
+
+# ╔═╡ 88536d53-d6ec-4777-aa86-3caf15b4dcf6
+md"""
+## Load atlas and compare
+"""
+
+# ╔═╡ 898c14c7-1986-4ba2-9f1a-e1392d4c35bc
+atlas_scale = voxel_size / 10;
 
 # ╔═╡ b32825ac-6e3d-4308-8914-4a6ea8669ad1
 md"""
@@ -104,108 +194,6 @@ md"""
 md"""
 ### Models
 """
-
-# ╔═╡ edd8eac7-4dc3-4300-8d8b-ee6c69b899ab
-begin
-	mutable struct VoxelModel
-		Q::Matrix
-		a::Matrix
-		w::Matrix
-	end
-	
-	function VoxelModel(Q, K::Int, D::Int) 
-		V = size(Q, 1)
-		
-		D_Q = MvNormal(zeros(V), Q)
-		
-		a = Matrix(rand(D_Q, K)')
-		w = Matrix(rand(D_Q, D)')
-		
-		return VoxelModel(Q, a, w)
-	end
-end
-
-# ╔═╡ c87e6c62-8f34-406a-9845-69bc2267d4a5
-function sample(model::VoxelModel, drugs, T, α)
-	# Unpack model
-	Q, a, w = model.Q, model.a, model.w
-
-	# Load dimensions
-	M = length(drugs)
-	V = size(Q, 1)
-
-	N = zeros(M, V)
-	for (m, v) in Iterators.product(1:M, 1:V)
-		@views λ_mv = w[drugs[m], v] + T[:, m]' * a[:, v]
-		N[m, v] = rand(Poisson(α[v] * exp(λ_mv)))
-	end
-
-	return N
-end
-
-# ╔═╡ e39c9d5c-1201-41d3-b96e-74dd92c9edc7
-function logprob(a, w, N, drugs, T, invQ, α)
-	# Unpack dimensions
-	K, V = size(a)
-	D, V = size(w)
-	M, V = size(N)
-	
-	scale = V*M  #sum(N)	
-	
-	lp = 0.0
-	# Compute likelihood term
-	@inbounds for (m, v) in Iterators.product(1:M, 1:V)
-		dm = drugs[m]
-		@views log_λmv = w[dm, v] + T[:, m]'a[:, v]
-		lp += (N[m, v] * log_λmv - α[v] * exp(log_λmv)) / scale
-	end
-	
-	# Compute prior
-	for k in 1:K
-		lp -= (1/2) * a[k, :]' * invQ * a[k, :] / scale
-	end
-	for d in 1:D
-		lp -= (1/2) * w[d, :]' * invQ * w[d, :] / scale
-	end
-	
-	return lp
-end
-
-# ╔═╡ db89866b-dde0-4ae8-a27b-e95f316743c6
-function ∇logprob!(da, dw, a, w, N, drugs, T, invQ, α)
-	# Unpack dimensions
-	K, V = size(a)
-	D, V = size(w)
-	M, V = size(N)
-	
-	scale = V*M
-	
-	da .= 0
-	dw .= 0
-	
-	# Likelihood term
-	@inbounds for (m, v) in Iterators.product(1:M, 1:V)
-		dm = drugs[m]
-		@views log_λmv = w[dm, v] + T[:, m]'a[:, v]
-			
-		dw[dm, v] += (N[m, v] - α[v] * exp(log_λmv)) / scale
-		@views @. da[:, v] += T[:, m] * (N[m, v] - α[v] * exp(log_λmv)) / scale
-	end
-	
-	# Prior term
-	da -= a * invQ / scale
-	dw -= w * invQ / scale
-	
-	return da, dw
-end
-
-# ╔═╡ d166bf60-5863-4671-8031-776c56f5d62e
-function ∇logprob(a, w, N, drugs, T, invQ, α)
-	da = zeros(size(A))
-	dw = zeros(size(W))
-	
-	return ∇logprob!(da, dw, a, w, N, drugs, T, invQ, α)
-end
 
 # ╔═╡ f6b3c7e3-8ee0-4c93-9260-e19ca5a41a83
 md"""
@@ -230,23 +218,6 @@ $\log p(a, w) \propto -\frac{1}{2} \sum_k a_k^\top Q^{-1} a_k - \frac{1}{2} \sum
 This problem is concave, and can be solved efficiently using convex optimization.
 """
 
-# ╔═╡ 356062c8-98d6-4669-a4d4-eeac27d333dd
-function descent!(model, obj, grad!, η, num_iter; δ=1e-4)
-	obj_hist = [obj(model.a, model.w)]
-	
-	da, dw = zeros(size(model.a)), zeros(size(model.w))
-	for _ in 1:num_iter
-		grad!(da, dw, model.a, model.w)
-	
-		@. model.a += η*da
-		@. model.w += η*dw
-		
-		push!(obj_hist, obj(model.a, model.w))
-	end
-	
-	return obj_hist
-end
-
 # ╔═╡ 41a2a856-ca4d-474c-82bb-f731f52bda09
 md"""
 ### Imports and utilities
@@ -269,17 +240,14 @@ end;
 
 # ╔═╡ 22083ca4-e7ed-11eb-1011-dd7e7368840e
 begin
-	utils = ingredients("../src/utils.jl")
-	
-	load_cfos_data, voxelize, load_moseq_data, process_moseq_data, get_drug_condition = utils.load_cfos_data, utils.voxelize, utils.load_moseq_data, utils.process_moseq_data, utils.get_drug_condition
-	CFOS_DIMS, MICE_IDS = utils.CFOS_DIMS, utils.MICE_IDS
+	sn = ingredients("../src/SerotoninNetworks.jl")
 end;
 
 # ╔═╡ 56d1f714-770b-427d-b1fc-ed2ef317d038
 begin
 	xyz = []
-	for m in MICE_IDS
-		push!(xyz, load_cfos_data(m))
+	for m in sn.MICE_IDS
+		push!(xyz, sn.load_cfos_data(m))
 	end
 	
 	M = length(xyz)
@@ -290,31 +258,104 @@ end
 # ╔═╡ 6f82603d-4cec-4f6a-a3c7-076a3b03afba
 "Example coordindate: $(first(zip(xyz[1]...)))"
 
+# ╔═╡ 5f5940a2-f327-4989-9169-b23e8ec3a8d7
+@bind test_brain Slider(1:M)
+
+# ╔═╡ 5852233f-58b3-469b-8f94-8c17edf030a0
+"test_brain = $test_brain"
+
 # ╔═╡ 4d7fac78-0288-4616-94e6-7237ff3b00e3
-begin 
-	drugs = zeros(M)
-	for (m,ID) in enumerate(MICE_IDS)
-		drugs[m] = get_drug_condition(string(lstrip(ID,'0')))
-	end
-	drugs = convert.(Int,drugs)
-end
+drugs = sn.get_drug_condition.(sn.MICE_IDS)
+
+# ╔═╡ 4c7ca773-3b76-4f91-a563-9923f62697ca
+D = maximum(drugs)
 
 # ╔═╡ da0ce1a5-090c-40d6-8f93-b8947de8e5fd
 begin
-	moseq_df, syllable_df = load_moseq_data()
-	syllable_summary = process_moseq_data(syllable_df)
-	K = maximum(syllable_df.syllable)+1
-	T = zeros(K,length(MICE_IDS))
-	for (m,ID) in enumerate(MICE_IDS)
-		T[:,m] = syllable_summary[lstrip(ID,'0')];
+	moseq_df, syllable_df = sn.load_moseq_data()
+	syllable_summary = sn.process_moseq_data(syllable_df)
+	
+	K_full = maximum(syllable_df.syllable) + 1
+	
+	T_full = zeros(K_full, length(sn.MICE_IDS))
+	for (m,ID) in enumerate(sn.MICE_IDS)
+		T_full[:, m] = syllable_summary[lstrip(ID,'0')];
 	end
+end
+
+# ╔═╡ c6eba586-ed5c-454c-b278-c3ec11834ba2
+syllable_df
+
+# ╔═╡ 5448acb6-01ea-4dcd-9a57-5136a5280b44
+moseq_df
+
+# ╔═╡ 86362a4b-8f15-4373-9055-2f9805b19b56
+length(sort(unique(moseq_df[:, "labels (frames sort)"])))
+
+# ╔═╡ 1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
+let
+	Random.seed!(1)
+	_T = make_behavioral_data(T_full, K)
+
+	plot()
+	for m in 1:M
+		plot!(_T[:, m], lw=3, 
+			c=findfirst(x -> x==drugs[m], unique(drugs)), label=nothing
+		)
+	end
+	
+	plot!()
+end
+
+# ╔═╡ 7cf5342d-ad82-46ab-acba-fcf7e399c042
+let
+	A = T_full'
+	d, n = size(A)
+	
+	# De-mean
+	col_means = mean(A, dims=2)[:, 1]
+	Ā = A .- col_means 
+	
+	# Compute PCs
+	u, s, v = svd(Ā)
+	
+	# Run k-means
+	kmeans_result = kmeans(A, K)
+	for _ in 1:50
+		r = kmeans(A, K)
+		if r.totalcost < kmeans_result.totalcost
+			kmeans_result = r
+		end
+	end
+	
+	centroids = (kmeans_result.centers .- col_means)' * u[:, 1:2] * diagm(1 ./ s[1:2])
+	labels = kmeans_result.assignments
+
+	# return Matrix(kmeans_result.centers')
+	
+	plt_data = scatter(
+		v[:, 1], v[:, 2], 
+		label=false, c=labels,
+		title="cost=$(kmeans_result.totalcost)"
+	)
+	scatter!(centroids[:, 1], centroids[:, 2], c=1:K, ms=10, shape=:star5, label=false)
+	plt_spectra = plot([0; cumsum(s)] / sum(s), label=false, lw=4, marker=:Circle, 
+		xlabel="num principal components", ylabel="variance explained")
+	plt_weights = bar(1:K, [sum(labels .== k) for k in 1:K], label=false,
+		title="cluster weights")
+	
+	l = @layout [
+		a{0.5h};
+		[b{0.5w} c]
+	]
+	plot(plt_data, plt_spectra, plt_weights, layout=l)
 end
 
 # ╔═╡ adefe3ea-955f-4518-8925-2a6e223f530a
 begin
 	counts = []
 	for coords_m in xyz
-		push!(counts, voxelize(coords_m, voxel_size))
+		push!(counts, sn.voxelize(coords_m, voxel_size))
 	end
 end
 
@@ -325,22 +366,34 @@ dims = size(first(counts))
 V = prod(dims)
 
 # ╔═╡ 1a9da938-90a4-43e8-b00b-4672fa1c57c2
-begin
-	Q = zeros(V, V)
-	inds = CartesianIndices(dims)
-	
-	for (i1, i2) in Iterators.product(1:V, 1:V)
-		dist = norm(Tuple(inds[i1] - inds[i2]))
-		Q[i1, i2] = kernel(dist)
-	end
-	
-	invQ = inv(Q)
-	
-	eigmax(Q), eigmax(invQ)
-end
+Q = covariance_matrix(V, dims, ℓ, σ2, kernel);
 
-# ╔═╡ 20b9d3df-0f4f-4111-8c44-2de16e6b0362
-heatmap(Q)
+# ╔═╡ a9852f8e-004a-4b31-82a4-fd30922f7f40
+invQ = inv(Q);
+
+# ╔═╡ 1adce155-91b3-49e3-930f-3d061a4dc450
+λmin_Σ = 1/fast_eigmax(invQ)
+
+# ╔═╡ ad5a9ebb-aa23-4915-a289-13187a89eeb9
+λmax_Σ = fast_eigmax(Q)
+
+# ╔═╡ b3921883-16db-43d1-bf16-0813fdec4e0c
+ρ_Σ = λmax_Σ / λmin_Σ
+
+# ╔═╡ 0f051b14-aca7-4095-be2d-7e4869fd7e89
+@bind zmin Slider(1:dims[3])
+
+# ╔═╡ ee432e1e-427e-47f7-b399-577d12afd1bc
+"z = $zmin"
+
+# ╔═╡ 0b7be81d-ed5e-4867-a3ec-d0e58164371f
+zslice = zmin:zmin;
+
+# ╔═╡ 51bf727d-6876-4b63-8d43-fb7c25d9895f
+heatmap(
+	sum(reshape(Q[:, 100], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
+	yflip=true, size=(300, 300), aspect_ratio=1, frame=:none, colorbar=false
+)
 
 # ╔═╡ 8efbc23a-f6eb-4653-b5e2-e800c44c6dcb
 begin
@@ -353,67 +406,177 @@ end;
 # ╔═╡ d78f2bc8-6625-403b-b94a-ac57e2d7ab7d
 mean(N_obs[1, :])
 
-# ╔═╡ e3f21e00-6600-4fc4-923e-65e838cd0474
-begin
-	α = [sum(N_obs[:, v]) + 1 for v in 1:V] / M
-	
-	obj = (a, w) -> logprob(a, w, N_obs, drugs, T, invQ, α)
-	grad = (da, dw, a, w) -> ∇logprob!(da, dw, a, w, N_obs, drugs, T, invQ, α)
-
-	
-	η = 0.1
-	num_iter = 100
-end;
-
-# ╔═╡ 35ab93f7-e79a-4092-b139-fa1088351ef2
-begin	
-	# Initialize model
-	model = VoxelModel(Q, K, D);
-	model.a .= 0
-	model.w .= 0
-	
-	obj_hist = descent!(model, obj, grad, η, num_iter)
-end;
-
-# ╔═╡ 36c57ed0-41e6-438a-8650-0fea071393f5
-plot(obj_hist, lw=4, label=nothing, size=(600, 100))
-
-# ╔═╡ c5975c6f-96a4-4d72-8c2d-47ac8277cebc
-N_sample = sample(model, drugs, T, α);
+# ╔═╡ 931f455e-8bac-4261-b5df-ada1c0e22f63
+sn.CFOS_DIMS
 
 # ╔═╡ d4a826e0-4e53-4474-bf28-5a2504b1c9cb
 plt1 = heatmap(
-	sum(counts[test_mouse][:, :, 1:5], dims=3)[:, :, 1]', 
-	title="mouse $(first(MICE_IDS)), top brain"
+	sum(counts[test_brain][:, :, zslice], dims=3)[:, :, 1]', 
+	title="brain $(sn.MICE_IDS[test_brain]), z = $zmin"
 )
+
+# ╔═╡ 14172616-28b8-4be6-83e7-e193104ec91b
+function fit_model(
+	N_obs, drugs, T_full, K, num_train; 
+	seed=nothing, η=5.0, num_iter=30,
+)
+	seed !== nothing && Random.seed!(seed)
+	
+	# Make behavioral data
+	T = make_behavioral_data(T_full, K)
+	
+	# Split into train and test sets
+	data_inds = shuffle(1:M)
+	train_set = data_inds[1:num_train]
+	test_set = data_inds[(num_train+1):M]
+	
+	N_train, d_train, T_train = N_obs[train_set, :], drugs[train_set], T[:, train_set]
+	N_test, d_test, T_test = N_obs[test_set, :], drugs[test_set], T[:, test_set]
+	
+	α = [sum(N_train[:, v]) + 1 for v in 1:V] / M
+	
+	# Set up training loop
+	train_obj = (a, w) -> 
+		sn.logprob(a, w, N_train, d_train, T_train, invQ, α)
+	test_obj = (a, w) -> 
+		sn.loglike(a, w, N_test, d_test, T_test, α)
+	grad = (da, dw, a, w) -> 
+		sn.∇logprob!(da, dw, a, w, N_train, d_train, T_train, invQ, α)
+	
+	# Initialize model
+	model = sn.VoxelModel(Q, K, D);
+	model.a .= 0
+	model.w .= 0
+	
+	# Train
+	train_hist, test_hist = sn.train!(
+		model, train_obj, test_obj, grad, 
+		η=η, num_iter=num_iter
+	)
+	
+	data=(
+		N_train=N_train, d_train=d_train, T_train=T_train,
+		N_test=N_test, d_test=d_test, T_test=T_test, α=α, T=T,
+	)
+	
+	return model, train_hist, test_hist, data
+end
+
+# ╔═╡ 35ab93f7-e79a-4092-b139-fa1088351ef2
+model, train_hist, test_hist, data = 
+	fit_model(N_obs, drugs, T_full, K_model, num_train, η=5.0);
+
+# ╔═╡ 36c57ed0-41e6-438a-8650-0fea071393f5
+begin
+	plt_ll1 = plot(train_hist, lw=4, ylabel="train", label=nothing)
+	plt_ll2 = plot(test_hist, lw=4, ylabel="test", label=nothing)
+	plot(plt_ll1, plt_ll2, layout=(2, 1), size=(600, 200), leftmargin=8Plots.pt)
+end
+
+# ╔═╡ 47752068-fb32-4371-997f-a1b0293bca89
+begin
+	results = Matrix{Any}(undef, length(seeds), length(K_sweep))
+	for (sd, num_syll) in Iterators.product(seeds, K_sweep)
+		println("Fitting model with K=$num_syll")
+		
+		@time r = fit_model(N_obs, drugs, T_full, num_syll, num_train, η=5.0, seed=sd)
+		
+		results[sd, num_syll] = r
+	end
+end
+
+# ╔═╡ 06df7075-0646-41a2-9e64-4b892abbb01f
+plot([r[3] for r in results[:, K_analyze]], size=(600, 200), label=nothing, lw=3)
+
+# ╔═╡ 6eb672d3-24c3-4475-9555-6739adc2377e
+[r[3][end] for r in results]
+
+# ╔═╡ e04f49a7-3224-4098-9414-6ec923d7f6bf
+plot(
+	K_sweep, [r[3][end] for r in results]', 
+	size=(600, 200), label=nothing, lw=3, c=:Blue,
+	xlabel="number of cluster", ylabel="predictive log-like",
+	bottom_margin=10Plots.pt
+)
+
+# ╔═╡ c5975c6f-96a4-4d72-8c2d-47ac8277cebc
+N_sample = sn.sample(model, drugs, data.T, data.α);
 
 # ╔═╡ 352e6f3c-59d4-412d-b0bf-97fc220413c4
 begin
+	plt1a = plot(plt1, xticks=nothing, yticks=nothing, colorbar=false, aspect_ratio=1, frame=:none)
 	plt2 = heatmap(
-		sum(reshape(N_sample[test_mouse, :], dims...)[:, :, 1:5], dims=3)[:, :, 1]', 
-		title="sample from posterior", clim=(0, Inf)
+		sum(reshape(N_sample[test_brain, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
+		title="sample from posterior", colorbar=false, xticks=nothing, yticks=nothing,
+		aspect_ratio=1, frame=:none
 	)
-	plot(plt1, plt2, layout=(1, 2), size=(650, 200))
+	plot(plt1a, plt2, layout=(1, 2), size=(650, 350))
+end
+
+# ╔═╡ 2afcd1a3-a297-456e-b08d-85c11f6f78ef
+atlas = sn.get_atlas(10);
+
+# ╔═╡ d79914c5-6616-4845-9032-8893303bb435
+atlas_ids = unique(atlas)
+
+# ╔═╡ c97a59ed-b756-4aff-804d-1536945a84c9
+atlas_labels = Dict(i => ind for (ind, i) in enumerate(atlas_ids))
+
+# ╔═╡ 222be3ad-98d6-4a8c-a24a-fdc0f52f644c
+labeled_atlas = map(x -> atlas_labels[x], atlas);
+
+# ╔═╡ b5496828-387f-46d3-b3fb-b75ccaf12646
+plt_atlas = heatmap(
+	sum(labeled_atlas[:, :, Int.(atlas_scale*zslice)], dims=3)[:, :, 1]', 
+	colorbar=false, aspect_ratio=1, frame=:none, title="atlas");
+
+# ╔═╡ fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# Plot behavior intensities
+begin
+	cmax_a = maximum(model.a)
+	cmax_w = maximum(model.w)
+	subplts = []
+	for selected_syllable in 1:K
+		push!(subplts, heatmap(
+			sum(reshape(model.a[selected_syllable, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
+			title="k = $selected_syllable", clim=(0, cmax_a),
+			frame=:none, aspect_ratio=1,
+		))
+	end
+	for di in unique(drugs)
+		push!(subplts, heatmap(
+				sum(reshape(model.w[di, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
+			title="d = $di", clim=(0, cmax_w),
+			frame=:none, aspect_ratio=1,
+		))
+	end
+		
+	push!(subplts, plt_atlas)
+	
+	plot(subplts..., layout=(2, 4), size=(750, 400), colorbar=false)
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
-CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
-DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+Clustering = "aaaa29a8-35af-508c-8bc3-b662a17a0fe5"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
+FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
-Parquet = "626c502c-15b0-58ad-a749-f091afb673ae"
+NPZ = "15e1cf62-19b3-5cfa-8e77-841668bca605"
+NRRD = "9bb6cfbd-7763-5393-b1b5-1c8e09872146"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
+PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
-Revise = "295af30f-e4ad-537b-8983-00126c2a3abe"
-Zygote = "e88e6eb3-aa80-5325-afca-941959d7151f"
 
 [compat]
+Clustering = "~0.14.2"
 Distributions = "~0.25.11"
-Plots = "~1.19.2"
-Revise = "~3.1.17"
-Zygote = "~0.6.17"
+FileIO = "~1.10.1"
+NPZ = "~0.4.1"
+NRRD = "~0.6.2"
+Plots = "~1.19.4"
+PlutoUI = "~0.7.9"
 """
 
 # ╔═╡ 00000000-0000-0000-0000-000000000002
@@ -435,17 +598,23 @@ version = "3.3.1"
 [[ArgTools]]
 uuid = "0dad84c5-d112-42e6-8d28-ef12dabb789f"
 
+[[ArrayInterface]]
+deps = ["IfElse", "LinearAlgebra", "Requires", "SparseArrays", "Static"]
+git-tree-sha1 = "655d9e28a75f88eea3fb81a12f62da9bade89fb5"
+uuid = "4fba245c-0d91-5ea0-9b3e-6abc04ee57a9"
+version = "3.1.19"
+
 [[Artifacts]]
 uuid = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
 
+[[AxisArrays]]
+deps = ["Dates", "IntervalSets", "IterTools", "RangeArrays"]
+git-tree-sha1 = "d127d5e4d86c7680b20c35d40b503c74b9a39b5e"
+uuid = "39de3d68-74b9-583c-8d2d-e117c070f3a9"
+version = "0.4.4"
+
 [[Base64]]
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
-
-[[BinaryProvider]]
-deps = ["Libdl", "Logging", "SHA"]
-git-tree-sha1 = "ecdec412a9abc8db54c0efc5548c64dfce072058"
-uuid = "b99e7846-7c00-51b0-8f62-c81ae34c0232"
-version = "0.5.10"
 
 [[Bzip2_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -453,29 +622,17 @@ git-tree-sha1 = "c3598e525718abcc440f69cc6d5f60dda0a1b61e"
 uuid = "6e34b625-4abd-537c-b88f-471c36dfa7a0"
 version = "1.0.6+5"
 
-[[CSV]]
-deps = ["Dates", "Mmap", "Parsers", "PooledArrays", "SentinelArrays", "Tables", "Unicode"]
-git-tree-sha1 = "b83aa3f513be680454437a0eee21001607e5d983"
-uuid = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
-version = "0.8.5"
-
 [[Cairo_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Fontconfig_jll", "FreeType2_jll", "Glib_jll", "JLLWrappers", "LZO_jll", "Libdl", "Pixman_jll", "Pkg", "Xorg_libXext_jll", "Xorg_libXrender_jll", "Zlib_jll", "libpng_jll"]
 git-tree-sha1 = "e2f47f6d8337369411569fd45ae5753ca10394c6"
 uuid = "83423d85-b0ee-5818-9007-b63ccbeb887a"
 version = "1.16.0+6"
 
-[[CategoricalArrays]]
-deps = ["DataAPI", "Future", "JSON", "Missings", "Printf", "RecipesBase", "Statistics", "StructTypes", "Unicode"]
-git-tree-sha1 = "1562002780515d2573a4fb0c3715e4e57481075e"
-uuid = "324d7699-5711-5eae-9e2f-1d82baa6b597"
-version = "0.10.0"
-
-[[ChainRules]]
-deps = ["ChainRulesCore", "Compat", "LinearAlgebra", "Random", "Statistics"]
-git-tree-sha1 = "0ff24ac6ea4f03d9ed5c90505c1e96273bf5f96d"
-uuid = "082447d4-558c-5d27-93f4-14fc19e9eca2"
-version = "0.8.23"
+[[Calculus]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "f641eb0a4f00c343bbc32346e1217b86f3ce9dad"
+uuid = "49dc2e85-a5d0-5ad3-a950-438e2897f1b9"
+version = "0.5.1"
 
 [[ChainRulesCore]]
 deps = ["Compat", "LinearAlgebra", "SparseArrays"]
@@ -483,22 +640,16 @@ git-tree-sha1 = "f53ca8d41e4753c41cdafa6ec5f7ce914b34be54"
 uuid = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
 version = "0.10.13"
 
-[[CodeTracking]]
-deps = ["InteractiveUtils", "UUIDs"]
-git-tree-sha1 = "8ad457cfeb0bca98732c97958ef81000a543e73e"
-uuid = "da1fd8a2-8d9e-5ec2-8556-3022fb5608a2"
-version = "1.0.5"
+[[Clustering]]
+deps = ["Distances", "LinearAlgebra", "NearestNeighbors", "Printf", "SparseArrays", "Statistics", "StatsBase"]
+git-tree-sha1 = "75479b7df4167267d75294d14b58244695beb2ac"
+uuid = "aaaa29a8-35af-508c-8bc3-b662a17a0fe5"
+version = "0.14.2"
 
 [[CodecZlib]]
 deps = ["TranscodingStreams", "Zlib_jll"]
 git-tree-sha1 = "ded953804d019afa9a3f98981d99b33e3db7b6da"
 uuid = "944b1d66-785c-5afd-91f1-9de20f533193"
-version = "0.7.0"
-
-[[CodecZstd]]
-deps = ["TranscodingStreams", "Zstd_jll"]
-git-tree-sha1 = "d19cd9ae79ef31774151637492291d75194fc5fa"
-uuid = "6b39b394-51ab-5f42-8807-6242bab2b4c2"
 version = "0.7.0"
 
 [[ColorSchemes]]
@@ -509,9 +660,15 @@ version = "3.13.0"
 
 [[ColorTypes]]
 deps = ["FixedPointNumbers", "Random"]
-git-tree-sha1 = "024fe24d83e4a5bf5fc80501a314ce0d1aa35597"
+git-tree-sha1 = "32a2b8af383f11cbb65803883837a149d10dfe8a"
 uuid = "3da002f7-5984-5a60-b8a6-cbb66c0b333f"
-version = "0.11.0"
+version = "0.10.12"
+
+[[ColorVectorSpace]]
+deps = ["ColorTypes", "Colors", "FixedPointNumbers", "LinearAlgebra", "SpecialFunctions", "Statistics", "StatsBase"]
+git-tree-sha1 = "4d17724e99f357bfd32afa0a9e2dda2af31a9aea"
+uuid = "c3611d14-8923-5661-9e6a-0046d554d3a4"
+version = "0.8.7"
 
 [[Colors]]
 deps = ["ColorTypes", "FixedPointNumbers", "Reexport"]
@@ -519,21 +676,21 @@ git-tree-sha1 = "417b0ed7b8b838aa6ca0a87aadf1bb9eb111ce40"
 uuid = "5ae59095-9a9b-59fe-a467-6f913c188581"
 version = "0.12.8"
 
-[[CommonSubexpressions]]
-deps = ["MacroTools", "Test"]
-git-tree-sha1 = "7b8a93dba8af7e3b42fecabf646260105ac373f7"
-uuid = "bbf7d656-a473-5ed7-a52c-81e309532950"
-version = "0.3.0"
-
 [[Compat]]
 deps = ["Base64", "Dates", "DelimitedFiles", "Distributed", "InteractiveUtils", "LibGit2", "Libdl", "LinearAlgebra", "Markdown", "Mmap", "Pkg", "Printf", "REPL", "Random", "SHA", "Serialization", "SharedArrays", "Sockets", "SparseArrays", "Statistics", "Test", "UUIDs", "Unicode"]
-git-tree-sha1 = "dc7dedc2c2aa9faf59a55c622760a25cbefbe941"
+git-tree-sha1 = "344f143fa0ec67e47917848795ab19c6a455f32c"
 uuid = "34da2185-b29b-5c13-b0c7-acf172513d20"
-version = "3.31.0"
+version = "3.32.0"
 
 [[CompilerSupportLibraries_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "e66e0078-7015-5450-92f7-15fbd957f2ae"
+
+[[ConstructionBase]]
+deps = ["LinearAlgebra"]
+git-tree-sha1 = "f74e9d5388b8620b4cee35d4c5a618dd4dc547f4"
+uuid = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
+version = "1.3.0"
 
 [[Contour]]
 deps = ["StaticArrays"]
@@ -541,21 +698,10 @@ git-tree-sha1 = "9f02045d934dc030edad45944ea80dbd1f0ebea7"
 uuid = "d38c429a-6771-53c6-b99e-75d170b6e991"
 version = "0.5.7"
 
-[[Crayons]]
-git-tree-sha1 = "3f71217b538d7aaee0b69ab47d9b7724ca8afa0d"
-uuid = "a8cc5b0e-0ffa-5ad4-8c14-923d3ee1735f"
-version = "4.0.4"
-
 [[DataAPI]]
 git-tree-sha1 = "ee400abb2298bd13bfc3df1c412ed228061a2385"
 uuid = "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a"
 version = "1.7.0"
-
-[[DataFrames]]
-deps = ["Compat", "DataAPI", "Future", "InvertedIndices", "IteratorInterfaceExtensions", "LinearAlgebra", "Markdown", "Missings", "PooledArrays", "PrettyTables", "Printf", "REPL", "Reexport", "SortingAlgorithms", "Statistics", "TableTraits", "Tables", "Unicode"]
-git-tree-sha1 = "a19645616f37a2c2c3077a44bc0d3e73e13441d7"
-uuid = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
-version = "1.2.1"
 
 [[DataStructures]]
 deps = ["Compat", "InteractiveUtils", "OrderedCollections"]
@@ -572,26 +718,15 @@ version = "1.0.0"
 deps = ["Printf"]
 uuid = "ade2ca70-3891-5945-98fb-dc099432e06a"
 
-[[Decimals]]
-git-tree-sha1 = "e98abef36d02a0ec385d68cd7dadbce9b28cbd88"
-uuid = "abce61dc-4473-55a0-ba07-351d65e31d42"
-version = "0.4.1"
-
 [[DelimitedFiles]]
 deps = ["Mmap"]
 uuid = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 
-[[DiffResults]]
-deps = ["StaticArrays"]
-git-tree-sha1 = "c18e98cba888c6c25d1c3b048e4b3380ca956805"
-uuid = "163ba53b-c6d8-5494-b064-1a9d43ac40c5"
-version = "1.0.3"
-
-[[DiffRules]]
-deps = ["NaNMath", "Random", "SpecialFunctions"]
-git-tree-sha1 = "214c3fcac57755cfda163d91c58893a8723f93e9"
-uuid = "b552c78f-8df3-52c6-915a-8e097449b14b"
-version = "1.0.2"
+[[Distances]]
+deps = ["LinearAlgebra", "Statistics", "StatsAPI"]
+git-tree-sha1 = "abe4ad222b26af3337262b8afb28fab8d215e9f8"
+uuid = "b4f34e82-e78d-54a5-968a-f98e89d6e8f7"
+version = "0.10.3"
 
 [[Distributed]]
 deps = ["Random", "Serialization", "Sockets"]
@@ -613,11 +748,23 @@ version = "0.8.5"
 deps = ["ArgTools", "LibCURL", "NetworkOptions"]
 uuid = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 
+[[DualNumbers]]
+deps = ["Calculus", "NaNMath", "SpecialFunctions"]
+git-tree-sha1 = "fe385ec95ac5533650fb9b1ba7869e9bc28cdd0a"
+uuid = "fa6b7ba4-c1ee-5f82-b5fc-ecf0adba8f74"
+version = "0.6.5"
+
 [[EarCut_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "92d8f9f208637e8d2d28c664051a00569c01493d"
 uuid = "5ae413db-bbd1-5e63-b57d-d24a61df00f5"
 version = "2.1.5+1"
+
+[[EllipsisNotation]]
+deps = ["ArrayInterface"]
+git-tree-sha1 = "8041575f021cba5a099a456b4163c9a08b566a02"
+uuid = "da5c29d0-fa7d-589e-88eb-ea29b0a81949"
+version = "1.1.0"
 
 [[Expat_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -637,14 +784,17 @@ git-tree-sha1 = "3cc57ad0a213808473eafef4845a74766242e05f"
 uuid = "b22a6f82-2f65-5046-a5b2-351ab43fb4e5"
 version = "4.3.1+4"
 
-[[FileWatching]]
-uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
+[[FileIO]]
+deps = ["Pkg", "Requires", "UUIDs"]
+git-tree-sha1 = "256d8e6188f3f1ebfa1a5d17e072a0efafa8c5bf"
+uuid = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
+version = "1.10.1"
 
 [[FillArrays]]
-deps = ["LinearAlgebra", "Random", "SparseArrays"]
-git-tree-sha1 = "25b9cc23ba3303de0ad2eac03f840de9104c9253"
+deps = ["LinearAlgebra", "Random", "SparseArrays", "Statistics"]
+git-tree-sha1 = "8c8eac2af06ce35973c3eadb4ab3243076a408e7"
 uuid = "1a297f60-69ca-5386-bcde-b61e274b549b"
-version = "0.12.0"
+version = "0.12.1"
 
 [[FixedPointNumbers]]
 deps = ["Statistics"]
@@ -664,12 +814,6 @@ git-tree-sha1 = "8339d61043228fdd3eb658d86c926cb282ae72a8"
 uuid = "59287772-0a20-5a39-b81b-1366585eb4c0"
 version = "0.4.2"
 
-[[ForwardDiff]]
-deps = ["CommonSubexpressions", "DiffResults", "DiffRules", "LinearAlgebra", "NaNMath", "Printf", "Random", "SpecialFunctions", "StaticArrays"]
-git-tree-sha1 = "e2af66012e08966366a43251e1fd421522908be6"
-uuid = "f6369f11-7733-5829-9624-2563aa707210"
-version = "0.10.18"
-
 [[FreeType2_jll]]
 deps = ["Artifacts", "Bzip2_jll", "JLLWrappers", "Libdl", "Pkg", "Zlib_jll"]
 git-tree-sha1 = "cbd58c9deb1d304f5a245a0b7eb841a2560cfec6"
@@ -681,10 +825,6 @@ deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "aa31987c2ba8704e23c6c8ba8a4f769d5d7e4f91"
 uuid = "559328eb-81f9-559d-9380-de523a88c83c"
 version = "1.0.10+0"
-
-[[Future]]
-deps = ["Random"]
-uuid = "9fa8497b-333b-5362-9e8d-4d0656e87820"
 
 [[GLFW_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Libglvnd_jll", "Pkg", "Xorg_libXcursor_jll", "Xorg_libXi_jll", "Xorg_libXinerama_jll", "Xorg_libXrandr_jll"]
@@ -706,9 +846,9 @@ version = "0.58.0+0"
 
 [[GeometryBasics]]
 deps = ["EarCut_jll", "IterTools", "LinearAlgebra", "StaticArrays", "StructArrays", "Tables"]
-git-tree-sha1 = "15ff9a14b9e1218958d3530cc288cf31465d9ae2"
+git-tree-sha1 = "4136b8a5668341e58398bb472754bff4ba0456ff"
 uuid = "5c1252a2-5f33-56bf-86c9-59e7332b4326"
-version = "0.3.13"
+version = "0.3.12"
 
 [[Gettext_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl", "Libiconv_jll", "Pkg", "XML2_jll"]
@@ -718,9 +858,15 @@ version = "0.21.0+0"
 
 [[Glib_jll]]
 deps = ["Artifacts", "Gettext_jll", "JLLWrappers", "Libdl", "Libffi_jll", "Libiconv_jll", "Libmount_jll", "PCRE_jll", "Pkg", "Zlib_jll"]
-git-tree-sha1 = "47ce50b742921377301e15005c96e979574e130b"
+git-tree-sha1 = "7bf67e9a481712b3dbe9cb3dac852dc4b1162e02"
 uuid = "7746bdde-850d-59dc-9ae8-88ece973131d"
-version = "2.68.1+0"
+version = "2.68.3+0"
+
+[[Graphics]]
+deps = ["Colors", "LinearAlgebra", "NaNMath"]
+git-tree-sha1 = "2c1cf4df419938ece72de17f368a021ee162762e"
+uuid = "a2bd30eb-e257-5431-a919-1863eab51364"
+version = "1.1.0"
 
 [[Grisu]]
 git-tree-sha1 = "53bb909d1151e57e2484c3d1b53e19552b887fb2"
@@ -733,11 +879,22 @@ git-tree-sha1 = "c6a1fff2fd4b1da29d3dccaffb1e1001244d844e"
 uuid = "cd3eb016-35fb-5094-929b-558a96fad6f3"
 version = "0.9.12"
 
-[[IRTools]]
-deps = ["InteractiveUtils", "MacroTools", "Test"]
-git-tree-sha1 = "95215cd0076a150ef46ff7928892bc341864c73c"
-uuid = "7869d1d1-7146-5819-86e3-90919afe41df"
-version = "0.4.3"
+[[IfElse]]
+git-tree-sha1 = "28e837ff3e7a6c3cdb252ce49fb412c8eb3caeef"
+uuid = "615f187c-cbe4-4ef1-ba3b-2fcf58d6d173"
+version = "0.1.0"
+
+[[ImageAxes]]
+deps = ["AxisArrays", "ImageCore", "Reexport", "SimpleTraits"]
+git-tree-sha1 = "794ad1d922c432082bc1aaa9fa8ffbd1fe74e621"
+uuid = "2803e5a7-5153-5ecf-9a86-9b4c37f5f5ac"
+version = "0.6.9"
+
+[[ImageCore]]
+deps = ["AbstractFFTs", "Colors", "FixedPointNumbers", "Graphics", "MappedArrays", "MosaicViews", "OffsetArrays", "PaddedViews", "Reexport"]
+git-tree-sha1 = "db645f20b59f060d8cfae696bc9538d13fd86416"
+uuid = "a09fc81d-aa75-5fe9-8630-4744c3626534"
+version = "0.8.22"
 
 [[IniFile]]
 deps = ["Test"]
@@ -749,11 +906,11 @@ version = "0.5.0"
 deps = ["Markdown"]
 uuid = "b77e0a4c-d291-57a0-90e8-8db25a27a240"
 
-[[InvertedIndices]]
-deps = ["Test"]
-git-tree-sha1 = "15732c475062348b0165684ffe28e85ea8396afc"
-uuid = "41ab1584-1d38-5bbf-9106-f11c6c58b48f"
-version = "1.0.0"
+[[IntervalSets]]
+deps = ["Dates", "EllipsisNotation", "Statistics"]
+git-tree-sha1 = "3cc368af3f110a767ac786560045dceddfc16758"
+uuid = "8197267c-284f-5f27-9208-e0e47529a953"
+version = "0.5.3"
 
 [[IterTools]]
 git-tree-sha1 = "05110a2ab1fc5f932622ffea2a003221f4782c18"
@@ -782,12 +939,6 @@ deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "d735490ac75c5cb9f1b00d8b5509c11984dc6943"
 uuid = "aacddb02-875f-59d6-b918-886e6ef4fbf8"
 version = "2.1.0+0"
-
-[[JuliaInterpreter]]
-deps = ["CodeTracking", "InteractiveUtils", "Random", "UUIDs"]
-git-tree-sha1 = "31c2eee64c1eee6e8e3f30d5a03d4b5b7086ab29"
-uuid = "aa1ae85d-cabe-5617-a682-6adf51b2e16a"
-version = "0.8.18"
 
 [[LAME_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -889,12 +1040,6 @@ version = "2.36.0+0"
 deps = ["Libdl"]
 uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
-[[LittleEndianBase128]]
-deps = ["Test"]
-git-tree-sha1 = "2cad132b52c86e0ccfc75116362ab57f0047893a"
-uuid = "1724a1d5-ab78-548d-94b3-135c294f96cf"
-version = "0.3.0"
-
 [[LogExpFunctions]]
 deps = ["DocStringExtensions", "LinearAlgebra"]
 git-tree-sha1 = "7bd5f6565d80b6bf753738d2bc40a5dfea072070"
@@ -904,17 +1049,16 @@ version = "0.2.5"
 [[Logging]]
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
 
-[[LoweredCodeUtils]]
-deps = ["JuliaInterpreter"]
-git-tree-sha1 = "4bfb8b57df913f3b28a6bd3bdbebe9a50538e689"
-uuid = "6f1432cf-f94c-5a45-995e-cdbf5db27b0b"
-version = "2.1.0"
-
 [[MacroTools]]
 deps = ["Markdown", "Random"]
 git-tree-sha1 = "6a8a2a625ab0dea913aba95c11370589e0239ff0"
 uuid = "1914dd2f-81c6-5fcd-8719-6d5c9610ff09"
 version = "0.5.6"
+
+[[MappedArrays]]
+git-tree-sha1 = "e2a02fe7ee86a10c707ff1756ab1650b40b140bb"
+uuid = "dbb5928d-eab1-5f90-85c2-b9b0edb7c900"
+version = "0.2.2"
 
 [[Markdown]]
 deps = ["Base64"]
@@ -944,16 +1088,46 @@ version = "1.0.0"
 [[Mmap]]
 uuid = "a63ad114-7e13-5084-954f-fe012c677804"
 
+[[MosaicViews]]
+deps = ["MappedArrays", "OffsetArrays", "PaddedViews", "StackViews"]
+git-tree-sha1 = "b34e3bc3ca7c94914418637cb10cc4d1d80d877d"
+uuid = "e94cdb99-869f-56ef-bcf0-1ae2bcbe0389"
+version = "0.3.3"
+
 [[MozillaCACerts_jll]]
 uuid = "14a3606d-f60d-562e-9121-12d972cd8159"
+
+[[NPZ]]
+deps = ["Compat", "ZipFile"]
+git-tree-sha1 = "fbfb3c151b0308236d854c555b43cdd84c1e5ebf"
+uuid = "15e1cf62-19b3-5cfa-8e77-841668bca605"
+version = "0.4.1"
+
+[[NRRD]]
+deps = ["AxisArrays", "CodecZlib", "ColorVectorSpace", "FileIO", "ImageAxes", "ImageCore", "MappedArrays", "Mmap", "Printf", "Quaternions", "StaticArrays", "Unitful"]
+git-tree-sha1 = "2c2ce002799f4dad61c1b5596cd12e912bee0747"
+uuid = "9bb6cfbd-7763-5393-b1b5-1c8e09872146"
+version = "0.6.2"
 
 [[NaNMath]]
 git-tree-sha1 = "bfe47e760d60b82b66b61d2d44128b62e3a369fb"
 uuid = "77ba4419-2d1f-58cd-9bb1-8ffee604a2e3"
 version = "0.3.5"
 
+[[NearestNeighbors]]
+deps = ["Distances", "StaticArrays"]
+git-tree-sha1 = "16baacfdc8758bc374882566c9187e785e85c2f0"
+uuid = "b8a86587-4115-5ab1-83bc-aa920d37bbce"
+version = "0.4.9"
+
 [[NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"
+
+[[OffsetArrays]]
+deps = ["Adapt"]
+git-tree-sha1 = "4f825c6da64aebaa22cc058ecfceed1ab9af1c7e"
+uuid = "6fe1bfb0-de20-5000-8ca7-80f57d26f881"
+version = "1.10.3"
 
 [[Ogg_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -996,17 +1170,17 @@ git-tree-sha1 = "4dd403333bcf0909341cfe57ec115152f937d7d8"
 uuid = "90014a1f-27ba-587c-ab20-58faa44d9150"
 version = "0.11.1"
 
-[[Parquet]]
-deps = ["CategoricalArrays", "CodecZlib", "CodecZstd", "DataAPI", "Dates", "Decimals", "LittleEndianBase128", "Missings", "Mmap", "SentinelArrays", "Snappy", "Tables", "Thrift"]
-git-tree-sha1 = "7e811ac653d0363ebf50cae76adc8f2e290eb2b6"
-uuid = "626c502c-15b0-58ad-a749-f091afb673ae"
-version = "0.8.3"
+[[PaddedViews]]
+deps = ["OffsetArrays"]
+git-tree-sha1 = "0fa5e78929aebc3f6b56e1a88cf505bb00a354c4"
+uuid = "5432bcbf-9aad-5242-b902-cca2824c8663"
+version = "0.5.8"
 
 [[Parsers]]
 deps = ["Dates"]
-git-tree-sha1 = "c8abc88faa3f7a3950832ac5d6e690881590d6dc"
+git-tree-sha1 = "94bf17e83a0e4b20c8d77f6af8ffe8cc3b386c0a"
 uuid = "69de0a69-1ddd-5017-9359-2bf0b02dc9f0"
-version = "1.1.0"
+version = "1.1.1"
 
 [[Pixman_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -1032,27 +1206,21 @@ version = "1.0.11"
 
 [[Plots]]
 deps = ["Base64", "Contour", "Dates", "FFMPEG", "FixedPointNumbers", "GR", "GeometryBasics", "JSON", "Latexify", "LinearAlgebra", "Measures", "NaNMath", "PlotThemes", "PlotUtils", "Printf", "REPL", "Random", "RecipesBase", "RecipesPipeline", "Reexport", "Requires", "Scratch", "Showoff", "SparseArrays", "Statistics", "StatsBase", "UUIDs"]
-git-tree-sha1 = "f3d4d35b8cb87adc844c05c722f505776ac29988"
+git-tree-sha1 = "1e72752052a3893d0f7103fbac728b60b934f5a5"
 uuid = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
-version = "1.19.2"
+version = "1.19.4"
 
-[[PooledArrays]]
-deps = ["DataAPI", "Future"]
-git-tree-sha1 = "cde4ce9d6f33219465b55162811d8de8139c0414"
-uuid = "2dfb63ee-cc39-5dd5-95bd-886bf059d720"
-version = "1.2.1"
+[[PlutoUI]]
+deps = ["Base64", "Dates", "InteractiveUtils", "JSON", "Logging", "Markdown", "Random", "Reexport", "Suppressor"]
+git-tree-sha1 = "44e225d5837e2a2345e69a1d1e01ac2443ff9fcb"
+uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+version = "0.7.9"
 
 [[Preferences]]
 deps = ["TOML"]
 git-tree-sha1 = "00cfd92944ca9c760982747e9a1d0d5d86ab1e5a"
 uuid = "21216c6a-2e73-6563-6e65-726566657250"
 version = "1.2.2"
-
-[[PrettyTables]]
-deps = ["Crayons", "Formatting", "Markdown", "Reexport", "Tables"]
-git-tree-sha1 = "0d1245a357cc61c8cd61934c07447aa569ff22e6"
-uuid = "08abe8d2-0d0c-5749-adfa-8a2ac140af0d"
-version = "1.1.0"
 
 [[Printf]]
 deps = ["Unicode"]
@@ -1070,6 +1238,12 @@ git-tree-sha1 = "12fbe86da16df6679be7521dfb39fbc861e1dc7b"
 uuid = "1fd47b50-473d-5c70-9696-f719f8f3bcdc"
 version = "2.4.1"
 
+[[Quaternions]]
+deps = ["DualNumbers", "LinearAlgebra"]
+git-tree-sha1 = "adf644ef95a5e26c8774890a509a55b7791a139f"
+uuid = "94ee1d12-ae83-5a48-8b1c-48b8ff168ae0"
+version = "0.4.2"
+
 [[REPL]]
 deps = ["InteractiveUtils", "Markdown", "Sockets", "Unicode"]
 uuid = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
@@ -1077,6 +1251,11 @@ uuid = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
 [[Random]]
 deps = ["Serialization"]
 uuid = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+
+[[RangeArrays]]
+git-tree-sha1 = "b9039e93773ddcfc828f12aadf7115b4b4d225f5"
+uuid = "b3c3ace0-ae52-54e7-9d0b-2c1406fd6b9d"
+version = "0.3.2"
 
 [[RecipesBase]]
 git-tree-sha1 = "b3fb709f3c97bfc6e948be68beeecb55a0b340ae"
@@ -1100,12 +1279,6 @@ git-tree-sha1 = "4036a3bd08ac7e968e27c203d45f5fff15020621"
 uuid = "ae029012-a4dd-5104-9daa-d747884805df"
 version = "1.1.3"
 
-[[Revise]]
-deps = ["CodeTracking", "Distributed", "FileWatching", "JuliaInterpreter", "LibGit2", "LoweredCodeUtils", "OrderedCollections", "Pkg", "REPL", "Requires", "UUIDs", "Unicode"]
-git-tree-sha1 = "410bbe13d9a7816e862ed72ac119bda7fb988c08"
-uuid = "295af30f-e4ad-537b-8983-00126c2a3abe"
-version = "3.1.17"
-
 [[Rmath]]
 deps = ["Random", "Rmath_jll"]
 git-tree-sha1 = "bf3188feca147ce108c76ad82c2792c57abe7b1f"
@@ -1127,12 +1300,6 @@ git-tree-sha1 = "0b4b7f1393cff97c33891da2a0bf69c6ed241fda"
 uuid = "6c6a2e73-6563-6170-7368-637461726353"
 version = "1.1.0"
 
-[[SentinelArrays]]
-deps = ["Dates", "Random"]
-git-tree-sha1 = "ffae887d0f0222a19c406a11c3831776d1383e3d"
-uuid = "91c51154-3ec4-41a3-a24f-3f23e20d615c"
-version = "1.3.3"
-
 [[Serialization]]
 uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
@@ -1146,11 +1313,11 @@ git-tree-sha1 = "91eddf657aca81df9ae6ceb20b959ae5653ad1de"
 uuid = "992d4aef-0814-514b-bc4d-f2e9a6c4116f"
 version = "1.0.3"
 
-[[Snappy]]
-deps = ["BinaryProvider", "Libdl", "Random", "Test"]
-git-tree-sha1 = "25620a91907972a05863941d6028791c2613888e"
-uuid = "59d4ed8c-697a-5b28-a4c7-fe95c22820f9"
-version = "0.3.0"
+[[SimpleTraits]]
+deps = ["InteractiveUtils", "MacroTools"]
+git-tree-sha1 = "5d7e3f4e11935503d3ecaf7186eac40602e7d231"
+uuid = "699a6c99-e7fa-54fc-8d76-47d257e15c1d"
+version = "0.9.4"
 
 [[Sockets]]
 uuid = "6462fe0b-24de-5631-8697-dd941f90decc"
@@ -1167,15 +1334,27 @@ uuid = "2f01184e-e22b-5df5-ae63-d93ebab69eaf"
 
 [[SpecialFunctions]]
 deps = ["ChainRulesCore", "LogExpFunctions", "OpenSpecFun_jll"]
-git-tree-sha1 = "a50550fa3164a8c46747e62063b4d774ac1bcf49"
+git-tree-sha1 = "508822dca004bf62e210609148511ad03ce8f1d8"
 uuid = "276daf66-3868-5448-9aa4-cd146d93841b"
-version = "1.5.1"
+version = "1.6.0"
+
+[[StackViews]]
+deps = ["OffsetArrays"]
+git-tree-sha1 = "46e589465204cd0c08b4bd97385e4fa79a0c770c"
+uuid = "cae243ae-269e-4f55-b966-ac2d0dc13c15"
+version = "0.1.1"
+
+[[Static]]
+deps = ["IfElse"]
+git-tree-sha1 = "62701892d172a2fa41a1f829f66d2b0db94a9a63"
+uuid = "aedffcd0-7271-4cad-89d0-dc628f76c6d3"
+version = "0.3.0"
 
 [[StaticArrays]]
 deps = ["LinearAlgebra", "Random", "Statistics"]
-git-tree-sha1 = "1b9a0f17ee0adde9e538227de093467348992397"
+git-tree-sha1 = "da4cf579416c81994afd6322365d00916c79b8ae"
 uuid = "90137ffa-7385-5640-81b9-e52037218182"
-version = "1.2.7"
+version = "0.12.5"
 
 [[Statistics]]
 deps = ["LinearAlgebra", "SparseArrays"]
@@ -1188,9 +1367,9 @@ version = "1.0.0"
 
 [[StatsBase]]
 deps = ["DataAPI", "DataStructures", "LinearAlgebra", "Missings", "Printf", "Random", "SortingAlgorithms", "SparseArrays", "Statistics", "StatsAPI"]
-git-tree-sha1 = "2f6792d523d7448bbe2fec99eca9218f06cc746d"
+git-tree-sha1 = "fed1ec1e65749c4d96fc20dd13bea72b55457e62"
 uuid = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
-version = "0.33.8"
+version = "0.33.9"
 
 [[StatsFuns]]
 deps = ["LogExpFunctions", "Rmath", "SpecialFunctions"]
@@ -1199,20 +1378,19 @@ uuid = "4c63d2b9-4356-54db-8cca-17b64c39e42c"
 version = "0.9.8"
 
 [[StructArrays]]
-deps = ["Adapt", "DataAPI", "StaticArrays", "Tables"]
-git-tree-sha1 = "000e168f5cc9aded17b6999a560b7c11dda69095"
+deps = ["Adapt", "DataAPI", "Tables"]
+git-tree-sha1 = "44b3afd37b17422a62aea25f04c1f7e09ce6b07f"
 uuid = "09ab397b-f2b6-538f-b94a-2f83cf4a842a"
-version = "0.6.0"
-
-[[StructTypes]]
-deps = ["Dates", "UUIDs"]
-git-tree-sha1 = "e36adc471280e8b346ea24c5c87ba0571204be7a"
-uuid = "856f2bd8-1eba-4b0a-8007-ebc267875bd4"
-version = "1.7.2"
+version = "0.5.1"
 
 [[SuiteSparse]]
 deps = ["Libdl", "LinearAlgebra", "Serialization", "SparseArrays"]
 uuid = "4607b0f0-06f3-5cda-b6b1-a6196a1729e9"
+
+[[Suppressor]]
+git-tree-sha1 = "a819d77f31f83e5792a76081eee1ea6342ab8787"
+uuid = "fd094767-a336-5f1f-9728-57cf17d0bbfb"
+version = "0.2.0"
 
 [[TOML]]
 deps = ["Dates"]
@@ -1238,18 +1416,6 @@ uuid = "a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
 
-[[Thrift]]
-deps = ["Distributed", "Sockets", "ThriftJuliaCompiler_jll"]
-git-tree-sha1 = "1741bd68c3d4b4b397391d6d3d16bc100b267003"
-uuid = "8d9c9c80-f77e-5080-9541-c6f69d204e22"
-version = "0.8.0"
-
-[[ThriftJuliaCompiler_jll]]
-deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
-git-tree-sha1 = "7ecfd6e1d52c8ad58443a1facf2a2ab691cc7355"
-uuid = "815b9798-8dd0-5549-95cc-3cf7d01bce66"
-version = "0.12.0+0"
-
 [[TranscodingStreams]]
 deps = ["Random", "Test"]
 git-tree-sha1 = "7c53c35547de1c5b9d46a4797cf6d8253807108c"
@@ -1267,6 +1433,12 @@ uuid = "cf7118a7-6976-5b1a-9a39-7adc72f591a4"
 
 [[Unicode]]
 uuid = "4ec0a83e-493e-50e2-b9ac-8f72acf5a8f5"
+
+[[Unitful]]
+deps = ["ConstructionBase", "Dates", "LinearAlgebra", "Random"]
+git-tree-sha1 = "a981a8ef8714cba2fd9780b22fd7a469e7aaf56d"
+uuid = "1986cc42-f94f-5a68-af5c-568840ba703d"
+version = "1.9.0"
 
 [[Wayland_jll]]
 deps = ["Artifacts", "Expat_jll", "JLLWrappers", "Libdl", "Libffi_jll", "Pkg", "XML2_jll"]
@@ -1418,6 +1590,12 @@ git-tree-sha1 = "79c31e7844f6ecf779705fbc12146eb190b7d845"
 uuid = "c5fb5394-a638-5e4d-96e5-b29de1b5cf10"
 version = "1.4.0+3"
 
+[[ZipFile]]
+deps = ["Libdl", "Printf", "Zlib_jll"]
+git-tree-sha1 = "c3a5637e27e914a7a445b8d0ad063d701931e9f7"
+uuid = "a5390f91-8eb1-5f08-bee0-b1d1ffed6cea"
+version = "0.9.3"
+
 [[Zlib_jll]]
 deps = ["Libdl"]
 uuid = "83775a58-1f1d-513f-b197-d71354ab007a"
@@ -1427,18 +1605,6 @@ deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "cc4bf3fdde8b7e3e9fa0351bdeedba1cf3b7f6e6"
 uuid = "3161d3a3-bdf6-5164-811a-617609db77b4"
 version = "1.5.0+0"
-
-[[Zygote]]
-deps = ["AbstractFFTs", "ChainRules", "ChainRulesCore", "DiffRules", "Distributed", "FillArrays", "ForwardDiff", "IRTools", "InteractiveUtils", "LinearAlgebra", "MacroTools", "NaNMath", "Random", "Requires", "SpecialFunctions", "Statistics", "ZygoteRules"]
-git-tree-sha1 = "8b634fdb4c3c63f2ceaa2559a008da4f405af6b3"
-uuid = "e88e6eb3-aa80-5325-afca-941959d7151f"
-version = "0.6.17"
-
-[[ZygoteRules]]
-deps = ["MacroTools"]
-git-tree-sha1 = "9e7a1e8ca60b742e508a315c17eef5211e7fbfd7"
-uuid = "700de1a5-db45-46bc-99cf-38207098b444"
-version = "0.2.1"
 
 [[libass_jll]]
 deps = ["Artifacts", "Bzip2_jll", "FreeType2_jll", "FriBidi_jll", "JLLWrappers", "Libdl", "Pkg", "Zlib_jll"]
@@ -1492,18 +1658,31 @@ version = "0.9.1+5"
 """
 
 # ╔═╡ Cell order:
+# ╠═22083ca4-e7ed-11eb-1011-dd7e7368840e
 # ╟─d6aba287-2a37-4d41-94c4-2f7dfe9e8582
 # ╟─5cec70c4-e412-45ae-9f5f-c79a11aee8b0
 # ╠═56d1f714-770b-427d-b1fc-ed2ef317d038
 # ╠═6f82603d-4cec-4f6a-a3c7-076a3b03afba
 # ╟─3ee26424-778a-422d-8fd2-ecd7b1f05e90
-# ╠═4c7ca773-3b76-4f91-a563-9923f62697ca
 # ╠═4d7fac78-0288-4616-94e6-7237ff3b00e3
+# ╠═4c7ca773-3b76-4f91-a563-9923f62697ca
 # ╟─5d335b70-c076-4ddb-a8fc-697e836e2005
+# ╠═cc38698c-f164-4594-8248-eedaabe1711f
+# ╠═69abc932-c7b3-4149-8e1b-d377c118e9ac
+# ╠═5f5f7887-3433-4794-908b-25493cce476e
+# ╠═f33464f2-96ad-4385-b1cb-2147cdd2328a
+# ╠═c6eba586-ed5c-454c-b278-c3ec11834ba2
+# ╠═5448acb6-01ea-4dcd-9a57-5136a5280b44
+# ╠═86362a4b-8f15-4373-9055-2f9805b19b56
 # ╠═da0ce1a5-090c-40d6-8f93-b8947de8e5fd
+# ╠═8f0bc060-ca31-42ee-adfb-879290c5e17b
+# ╠═8000a2de-6dca-44e2-8786-76ba4a0f7d24
+# ╠═1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
+# ╠═7cf5342d-ad82-46ab-acba-fcf7e399c042
 # ╟─fc16c6bc-14da-449b-913e-2dff6cc366d1
 # ╠═7a5a4a75-d6f6-4cf3-87bd-c6eed32bde4c
 # ╠═adefe3ea-955f-4518-8925-2a6e223f530a
+# ╠═931f455e-8bac-4261-b5df-ada1c0e22f63
 # ╟─a43b75d7-d3af-48c5-9250-ee3dd41cd12d
 # ╟─6a8d91b7-2ff0-4b51-bbad-49d2b15c3cb3
 # ╠═8efbc23a-f6eb-4653-b5e2-e800c44c6dcb
@@ -1515,27 +1694,50 @@ version = "0.9.1+5"
 # ╠═7528c6c2-0e74-43b9-80a8-65202853e687
 # ╠═cd457d3d-b39f-4098-a3c8-ca9e7ceb466d
 # ╠═2d8c6f27-074d-4b4e-8659-eadf2fd871a0
+# ╠═c112ac6e-9a59-4179-8740-d901368e28ff
+# ╠═a6abe542-892a-4cfd-8524-86027be9698c
 # ╠═1a9da938-90a4-43e8-b00b-4672fa1c57c2
-# ╠═20b9d3df-0f4f-4111-8c44-2de16e6b0362
+# ╠═a9852f8e-004a-4b31-82a4-fd30922f7f40
+# ╠═ad5a9ebb-aa23-4915-a289-13187a89eeb9
+# ╠═1adce155-91b3-49e3-930f-3d061a4dc450
+# ╠═b3921883-16db-43d1-bf16-0813fdec4e0c
+# ╠═51bf727d-6876-4b63-8d43-fb7c25d9895f
 # ╟─ae8342ba-22d3-4497-a57e-7690dc25c105
-# ╠═e3f21e00-6600-4fc4-923e-65e838cd0474
+# ╠═6278bd04-7961-4c55-bfbd-2a0ed6ca0ead
+# ╠═14172616-28b8-4be6-83e7-e193104ec91b
+# ╠═5ba23aaf-67ea-4245-a804-754384c80751
 # ╠═35ab93f7-e79a-4092-b139-fa1088351ef2
 # ╠═36c57ed0-41e6-438a-8650-0fea071393f5
 # ╠═c5975c6f-96a4-4d72-8c2d-47ac8277cebc
+# ╠═baf91f83-9ecf-4804-ae18-d64da672d299
+# ╠═db42113d-3a57-4a6a-88dd-8a6bae6ba3bf
+# ╠═47752068-fb32-4371-997f-a1b0293bca89
+# ╠═06df7075-0646-41a2-9e64-4b892abbb01f
+# ╠═21d3ea3c-1b42-459a-a36d-0fa930a82438
+# ╟─94674e8e-935b-49c4-a1fb-774ccc575d24
+# ╠═6eb672d3-24c3-4475-9555-6739adc2377e
+# ╠═e04f49a7-3224-4098-9414-6ec923d7f6bf
+# ╟─bd7717d5-4d86-47c7-b9d2-d62bfb8daa01
+# ╟─0f051b14-aca7-4095-be2d-7e4869fd7e89
+# ╟─ee432e1e-427e-47f7-b399-577d12afd1bc
+# ╟─0b7be81d-ed5e-4867-a3ec-d0e58164371f
+# ╠═fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# ╠═f38c7447-3ef6-4b1f-b07b-19b08f2837eb
 # ╠═5f5940a2-f327-4989-9169-b23e8ec3a8d7
-# ╠═352e6f3c-59d4-412d-b0bf-97fc220413c4
+# ╟─5852233f-58b3-469b-8f94-8c17edf030a0
+# ╟─352e6f3c-59d4-412d-b0bf-97fc220413c4
+# ╟─88536d53-d6ec-4777-aa86-3caf15b4dcf6
+# ╠═2afcd1a3-a297-456e-b08d-85c11f6f78ef
+# ╠═898c14c7-1986-4ba2-9f1a-e1392d4c35bc
+# ╠═d79914c5-6616-4845-9032-8893303bb435
+# ╠═c97a59ed-b756-4aff-804d-1536945a84c9
+# ╠═222be3ad-98d6-4a8c-a24a-fdc0f52f644c
+# ╠═b5496828-387f-46d3-b3fb-b75ccaf12646
 # ╟─b32825ac-6e3d-4308-8914-4a6ea8669ad1
 # ╟─da5b6f22-6aa1-4f80-8071-2ed38d542ff8
-# ╠═edd8eac7-4dc3-4300-8d8b-ee6c69b899ab
-# ╠═c87e6c62-8f34-406a-9845-69bc2267d4a5
-# ╠═e39c9d5c-1201-41d3-b96e-74dd92c9edc7
-# ╠═db89866b-dde0-4ae8-a27b-e95f316743c6
-# ╠═d166bf60-5863-4671-8031-776c56f5d62e
 # ╟─f6b3c7e3-8ee0-4c93-9260-e19ca5a41a83
-# ╠═356062c8-98d6-4669-a4d4-eeac27d333dd
 # ╟─41a2a856-ca4d-474c-82bb-f731f52bda09
 # ╠═0d3695b3-750b-42e5-9300-00b19bea3680
-# ╠═22083ca4-e7ed-11eb-1011-dd7e7368840e
 # ╠═5a6a1ff6-b73a-4c3a-95e9-fc3eef3750b4
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

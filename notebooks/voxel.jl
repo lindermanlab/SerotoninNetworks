@@ -62,14 +62,29 @@ modelpath = "../data/behaviour/model.npz"
 # ╔═╡ 5f5f7887-3433-4794-908b-25493cce476e
 moseq_model = NPZ.npzread(modelpath);
 
-# ╔═╡ 8f0bc060-ca31-42ee-adfb-879290c5e17b
-K = 5
-
 # ╔═╡ 8000a2de-6dca-44e2-8786-76ba4a0f7d24
-function make_behavioral_data(T_full, K)
-	kmeans_result = kmeans(T_full', K)
-	return Matrix(kmeans_result.centers')
+function make_behavioral_data(T_full, K, features, num_trials=100)
+	kmeans_result = kmeans(features, K)
+	for _ in 1:num_trials
+		r = kmeans(features, K)
+		if r.totalcost < kmeans_result.totalcost
+			kmeans_result = r
+		end
+	end
+	
+	ω = kmeans_result.assignments	
+	
+	M = size(T_full, 2)
+	T_reduced = zeros(K, M)
+	for (k, m) in Iterators.product(1:K, 1:M)
+		T_reduced[k, m] = sum(T_full[ω .== k, m])
+	end
+	
+	return T_reduced, kmeans_result
 end
+
+# ╔═╡ 8f0bc060-ca31-42ee-adfb-879290c5e17b
+K = 6
 
 # ╔═╡ fc16c6bc-14da-449b-913e-2dff6cc366d1
 md"""
@@ -155,13 +170,13 @@ md"""
 num_train = 8
 
 # ╔═╡ 5ba23aaf-67ea-4245-a804-754384c80751
-K_model = 1
+K_model = 6
 
 # ╔═╡ baf91f83-9ecf-4804-ae18-d64da672d299
-K_sweep = 1:20
+K_sweep = 1:10
 
 # ╔═╡ db42113d-3a57-4a6a-88dd-8a6bae6ba3bf
-seeds = 1:3
+seeds = 1:1
 
 # ╔═╡ 21d3ea3c-1b42-459a-a36d-0fa930a82438
 @bind K_analyze Slider(K_sweep)
@@ -173,6 +188,12 @@ K_analyze
 md"""
 ## Analyze results
 """
+
+# ╔═╡ 02532269-0bf3-4abf-9802-013329137a26
+n_layout = 2
+
+# ╔═╡ 1b5be090-af08-4fea-ac08-4c63b321fb25
+@bind k_start Slider(1:K-n_layout+1)
 
 # ╔═╡ f38c7447-3ef6-4b1f-b07b-19b08f2837eb
 theme(:default, titlefont=(:Times, 8), guidefont=(:Times, 8), tickfont=(:Times, 8))
@@ -283,37 +304,27 @@ begin
 	end
 end
 
-# ╔═╡ f33464f2-96ad-4385-b1cb-2147cdd2328a
-all(sort(unique(moseq_model["labels"])) .== sort(unique(moseq_df[:, "labels (original)"])))
-
-# ╔═╡ c6eba586-ed5c-454c-b278-c3ec11834ba2
-sort(unique(moseq_df[:, "labels (original)"]))
-
-# ╔═╡ 5448acb6-01ea-4dcd-9a57-5136a5280b44
-moseq_df
-
-# ╔═╡ 86362a4b-8f15-4373-9055-2f9805b19b56
-length(sort(unique(moseq_df[:, "labels (frames sort)"])))
-
-# ╔═╡ 1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
-let
-	Random.seed!(1)
-	_T = make_behavioral_data(T_full, K)
-
-	plot()
-	for m in 1:M
-		plot!(_T[:, m], lw=3, 
-			c=findfirst(x -> x==drugs[m], unique(drugs)), label=nothing
-		)
+# ╔═╡ 44dae5a4-4da2-46bd-88ff-ae2ca00a96d0
+begin
+	syllable_map = []
+	for syl in 0:(K_full-1)
+		ind = findfirst(x -> x == syl, moseq_df[:, "labels (usage sort)"])
+		push!(syllable_map, moseq_df[ind, "labels (original)"])
 	end
-	
-	plot!()
 end
+
+# ╔═╡ 7e72c8c4-6b96-41b3-a1ba-320d8444f625
+ar_matrices = moseq_model["Q"][syllable_map .+ 1, :, :];
+
+# ╔═╡ 6dc6d85d-e176-4133-9c5e-2664c1b03f03
+syllable_features = Matrix(hcat([reshape(ar_matrices[k, :, :], :) for k in 1:K_full]...));
 
 # ╔═╡ 7cf5342d-ad82-46ab-acba-fcf7e399c042
 let
-	A = T_full'
+	Random.seed!(1)
+	A = syllable_features
 	d, n = size(A)
+	_K = K
 	
 	# De-mean
 	col_means = mean(A, dims=2)[:, 1]
@@ -323,9 +334,9 @@ let
 	u, s, v = svd(Ā)
 	
 	# Run k-means
-	kmeans_result = kmeans(A, K)
-	for _ in 1:50
-		r = kmeans(A, K)
+	kmeans_result = kmeans(A, _K, init=:kmpp)
+	for _ in 1:100
+		r = kmeans(A, _K, init=:kmpp)
 		if r.totalcost < kmeans_result.totalcost
 			kmeans_result = r
 		end
@@ -333,18 +344,20 @@ let
 	
 	centroids = (kmeans_result.centers .- col_means)' * u[:, 1:2] * diagm(1 ./ s[1:2])
 	labels = kmeans_result.assignments
-
-	# return Matrix(kmeans_result.centers')
 	
 	plt_data = scatter(
 		v[:, 1], v[:, 2], 
 		label=false, c=labels,
 		title="cost=$(kmeans_result.totalcost)"
 	)
-	scatter!(centroids[:, 1], centroids[:, 2], c=1:K, ms=10, shape=:star5, label=false)
+	scatter!(centroids[:, 1], centroids[:, 2], 
+		c=1:K, ms=10, shape=:star5, label=false,
+		#xlim=(-0.1, 0.1), ylim=(-0.1, 0.1),
+	)
 	plt_spectra = plot([0; cumsum(s)] / sum(s), label=false, lw=4, marker=:Circle, 
-		xlabel="num principal components", ylabel="variance explained")
-	plt_weights = bar(1:K, [sum(labels .== k) for k in 1:K], label=false,
+		xlabel="num principal components", ylabel="variance explained",
+	)
+	plt_weights = bar(1:_K, sort([sum(labels .== k) for k in 1:_K]), label=false,
 		title="cluster weights")
 	
 	l = @layout [
@@ -352,12 +365,46 @@ let
 		[b{0.5w} c]
 	]
 	plot(plt_data, plt_spectra, plt_weights, layout=l)
+	
+	#sort(kmeans_result.wcounts)
+	#plot!(plt_data, size=(400, 400))
 end
 
-# ╔═╡ 2998e18e-3e53-4c75-ba9c-ae9235b59513
-begin
-	Random.seed!(1)
-	heatmap(make_behavioral_data(T_full, K))
+# ╔═╡ 17bb3a7b-ace8-49ee-af2e-b66ed5c904fe
+let
+	K_max = 10
+	costs = [make_behavioral_data(T_full, k, syllable_features)[2].totalcost for k in 1:K_max]
+	
+	plot(1:K_max, costs, label=nothing, lw=4)
+	plot!(size=(600, 200), ylabel="clustering error", xlabel="number of clusters")
+	plot!(bottom_margin=10Plots.pt)
+end
+
+# ╔═╡ 1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
+let
+	#Random.seed!(1)
+	_T, kmr = make_behavioral_data(T_full, K, syllable_features)
+	ordering = sort(1:K, by=k -> sum(_T[k, :]), rev=true)
+	
+	group = m -> findfirst(x -> x==drugs[m], unique(drugs))
+	groups = group.(1:M)
+
+	plot()
+	for m in 1:M
+		plot!(_T[ordering, m], lw=2, alpha=0.5, 
+			c=groups[m], label=nothing
+		)
+	end
+	
+	for gr in unique(groups)
+		plot!(
+			sum(_T[ordering, groups .== gr], dims=2)[:, 1] / sum(groups .== gr),
+			label=nothing,
+			lw=4, color=gr,
+		)
+	end
+	
+	plot!(title="loss = $(kmr.totalcost)", size=(600, 300))
 end
 
 # ╔═╡ adefe3ea-955f-4518-8925-2a6e223f530a
@@ -392,9 +439,6 @@ invQ = inv(Q);
 # ╔═╡ 0f051b14-aca7-4095-be2d-7e4869fd7e89
 @bind zmin Slider(1:dims[3])
 
-# ╔═╡ ee432e1e-427e-47f7-b399-577d12afd1bc
-"z = $zmin"
-
 # ╔═╡ 0b7be81d-ed5e-4867-a3ec-d0e58164371f
 zslice = zmin:zmin;
 
@@ -403,6 +447,9 @@ heatmap(
 	sum(reshape(Q[:, 100], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
 	yflip=true, size=(300, 300), aspect_ratio=1, frame=:none, colorbar=false
 )
+
+# ╔═╡ ee432e1e-427e-47f7-b399-577d12afd1bc
+"z = $zmin"
 
 # ╔═╡ 8efbc23a-f6eb-4653-b5e2-e800c44c6dcb
 begin
@@ -426,13 +473,13 @@ plt1 = heatmap(
 
 # ╔═╡ 14172616-28b8-4be6-83e7-e193104ec91b
 function fit_model(
-	N_obs, drugs, T_full, K, num_train; 
-	seed=nothing, η=5.0, num_iter=30,
+	N_obs, drugs, T_full, syllable_features, K, num_train; 
+	seed=1, η=5.0, num_iter=30,
 )
 	seed !== nothing && Random.seed!(seed)
 	
 	# Make behavioral data
-	T = make_behavioral_data(T_full, K)
+	T, kmr = make_behavioral_data(T_full, K, syllable_features)
 	
 	# Split into train and test sets
 	data_inds = 1:M  #shuffle(1:M)
@@ -442,7 +489,7 @@ function fit_model(
 	N_train, d_train, T_train = N_obs[train_set, :], drugs[train_set], T[:, train_set]
 	N_test, d_test, T_test = N_obs[test_set, :], drugs[test_set], T[:, test_set]
 	
-	α = [sum(N_train[:, v]) + 1 for v in 1:V] / M
+	α = [sum(N_train[d_train .== 10, v]) + 1 for v in 1:V] / sum(d_train .== 10)
 	
 	# Set up training loop
 	train_obj = (a, w) -> 
@@ -466,14 +513,18 @@ function fit_model(
 	data=(
 		N_train=N_train, d_train=d_train, T_train=T_train,
 		N_test=N_test, d_test=d_test, T_test=T_test, α=α, T=T,
+		kmr=kmr,
 	)
 	
-	return model, train_hist, test_hist, data
+	return (model=model, train_hist=train_hist, test_hist=test_hist, data=data)
 end
 
 # ╔═╡ 35ab93f7-e79a-4092-b139-fa1088351ef2
 model, train_hist, test_hist, data = 
-	fit_model(N_obs, drugs, T_full, K_model, num_train, η=5.0, seed=1);
+	fit_model(N_obs, drugs, T_full, syllable_features, K_model, num_train, η=2.0, seed=1);
+
+# ╔═╡ a528bdbb-cce2-4293-a018-2906688f6f1e
+[findall(i -> data.kmr.assignments[i] == k, 1:K_full) for k in 1:K_model]
 
 # ╔═╡ 36c57ed0-41e6-438a-8650-0fea071393f5
 begin
@@ -488,14 +539,14 @@ begin
 	for (sd, num_syll) in Iterators.product(seeds, K_sweep)
 		println("Fitting model with K=$num_syll")
 		
-		@time r = fit_model(N_obs, drugs, T_full, num_syll, num_train, η=5.0, seed=sd)
+		@time r = fit_model(N_obs, drugs, T_full, syllable_features, num_syll, num_train, η=1.0, seed=sd)
 		
 		results[sd, num_syll] = r
 	end
 end
 
 # ╔═╡ 06df7075-0646-41a2-9e64-4b892abbb01f
-plot([r[3] for r in results[:, K_analyze]], size=(600, 200), label=nothing, lw=3)
+plot([r.test_hist for r in results[:, K_analyze]], size=(600, 200), label=nothing, lw=3)
 
 # ╔═╡ 6eb672d3-24c3-4475-9555-6739adc2377e
 [r[3][end] for r in results]
@@ -539,30 +590,45 @@ plt_atlas = heatmap(
 	sum(labeled_atlas[:, :, Int.(atlas_scale*zslice)], dims=3)[:, :, 1]', 
 	colorbar=false, aspect_ratio=1, frame=:none, title="atlas");
 
-# ╔═╡ fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# ╔═╡ fa8753a6-0b74-4597-986d-44785a0f84ad
 # Plot behavior intensities
 begin
 	cmax_a = maximum(model.a)
-	cmax_w = maximum(model.w)
-	subplts = []
+	subplts_a = []
 	for selected_syllable in 1:K_model
-		push!(subplts, heatmap(
+		push!(subplts_a, heatmap(
 			sum(reshape(model.a[selected_syllable, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
-			title="k = $selected_syllable", clim=(0, cmax_a),
-			frame=:none, aspect_ratio=1,
+			title="k = $selected_syllable", clim=(-cmax_a, cmax_a),
+			frame=:none, #aspect_ratio=,
+			c=:bluesreds
 		))
 	end
-	for di in unique(drugs)
+	
+	subplts_a = subplts_a[k_start:k_start+n_layout-1]
+	push!(subplts_a, plt_atlas)
+	
+	plot(subplts_a..., layout=(1, n_layout+1), size=(900, 300), colorbar=false)
+end
+
+# ╔═╡ fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# Plot behavior intensities
+begin
+	cmax_w = maximum(model.w)
+	subplts = []
+	for di in sort(unique(drugs))
 		push!(subplts, heatmap(
-				sum(reshape(model.w[di, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
-			title="d = $di", clim=(0, cmax_w),
+			sum(reshape(model.w[di, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
+			title="d = $di", clim=(-cmax_w, cmax_w),
 			frame=:none, aspect_ratio=1,
+			titlefont=(:Times, 16),
+			c=:bluesreds,
+			colorbar=false
 		))
 	end
 		
 	push!(subplts, plt_atlas)
 	
-	plot(subplts..., layout=(2, 2), size=(750, 400), colorbar=false)
+	plot(subplts..., layout=(1, 3), size=(900, 300))#, colorbar=true)
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -1787,18 +1853,18 @@ version = "0.9.1+5"
 # ╠═4d7fac78-0288-4616-94e6-7237ff3b00e3
 # ╠═4c7ca773-3b76-4f91-a563-9923f62697ca
 # ╟─5d335b70-c076-4ddb-a8fc-697e836e2005
-# ╠═cc38698c-f164-4594-8248-eedaabe1711f
 # ╠═69abc932-c7b3-4149-8e1b-d377c118e9ac
+# ╠═cc38698c-f164-4594-8248-eedaabe1711f
 # ╠═5f5f7887-3433-4794-908b-25493cce476e
-# ╠═f33464f2-96ad-4385-b1cb-2147cdd2328a
-# ╠═c6eba586-ed5c-454c-b278-c3ec11834ba2
-# ╠═5448acb6-01ea-4dcd-9a57-5136a5280b44
-# ╠═86362a4b-8f15-4373-9055-2f9805b19b56
+# ╠═44dae5a4-4da2-46bd-88ff-ae2ca00a96d0
+# ╠═7e72c8c4-6b96-41b3-a1ba-320d8444f625
+# ╠═6dc6d85d-e176-4133-9c5e-2664c1b03f03
 # ╠═da0ce1a5-090c-40d6-8f93-b8947de8e5fd
-# ╠═8f0bc060-ca31-42ee-adfb-879290c5e17b
 # ╠═8000a2de-6dca-44e2-8786-76ba4a0f7d24
-# ╠═1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
-# ╠═7cf5342d-ad82-46ab-acba-fcf7e399c042
+# ╠═17bb3a7b-ace8-49ee-af2e-b66ed5c904fe
+# ╠═8f0bc060-ca31-42ee-adfb-879290c5e17b
+# ╟─1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
+# ╟─7cf5342d-ad82-46ab-acba-fcf7e399c042
 # ╟─fc16c6bc-14da-449b-913e-2dff6cc366d1
 # ╠═7a5a4a75-d6f6-4cf3-87bd-c6eed32bde4c
 # ╠═adefe3ea-955f-4518-8925-2a6e223f530a
@@ -1824,8 +1890,9 @@ version = "0.9.1+5"
 # ╠═51bf727d-6876-4b63-8d43-fb7c25d9895f
 # ╟─ae8342ba-22d3-4497-a57e-7690dc25c105
 # ╠═6278bd04-7961-4c55-bfbd-2a0ed6ca0ead
-# ╠═14172616-28b8-4be6-83e7-e193104ec91b
+# ╟─14172616-28b8-4be6-83e7-e193104ec91b
 # ╠═5ba23aaf-67ea-4245-a804-754384c80751
+# ╠═a528bdbb-cce2-4293-a018-2906688f6f1e
 # ╠═35ab93f7-e79a-4092-b139-fa1088351ef2
 # ╠═36c57ed0-41e6-438a-8650-0fea071393f5
 # ╠═c5975c6f-96a4-4d72-8c2d-47ac8277cebc
@@ -1838,13 +1905,15 @@ version = "0.9.1+5"
 # ╠═6eb672d3-24c3-4475-9555-6739adc2377e
 # ╠═e04f49a7-3224-4098-9414-6ec923d7f6bf
 # ╟─bd7717d5-4d86-47c7-b9d2-d62bfb8daa01
+# ╟─0b7be81d-ed5e-4867-a3ec-d0e58164371f
+# ╠═02532269-0bf3-4abf-9802-013329137a26
+# ╠═1b5be090-af08-4fea-ac08-4c63b321fb25
+# ╟─fa8753a6-0b74-4597-986d-44785a0f84ad
+# ╠═fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# ╟─f38c7447-3ef6-4b1f-b07b-19b08f2837eb
 # ╟─0f051b14-aca7-4095-be2d-7e4869fd7e89
 # ╟─ee432e1e-427e-47f7-b399-577d12afd1bc
-# ╟─0b7be81d-ed5e-4867-a3ec-d0e58164371f
-# ╠═fe1e19d7-7481-44eb-b37e-60a2e20dfc70
-# ╠═f38c7447-3ef6-4b1f-b07b-19b08f2837eb
 # ╠═5f5940a2-f327-4989-9169-b23e8ec3a8d7
-# ╠═2998e18e-3e53-4c75-ba9c-ae9235b59513
 # ╟─5852233f-58b3-469b-8f94-8c17edf030a0
 # ╟─352e6f3c-59d4-412d-b0bf-97fc220413c4
 # ╟─88536d53-d6ec-4777-aa86-3caf15b4dcf6

@@ -13,6 +13,9 @@ macro bind(def, element)
     end
 end
 
+# ╔═╡ df6c8435-f7b6-4b1c-b745-2188c3aa2654
+using DataFrames, CSV, Parquet
+
 # ╔═╡ 69abc932-c7b3-4149-8e1b-d377c118e9ac
 using NPZ
 
@@ -59,17 +62,29 @@ modelpath = "../data/behaviour/model.npz"
 # ╔═╡ 5f5f7887-3433-4794-908b-25493cce476e
 moseq_model = NPZ.npzread(modelpath);
 
-# ╔═╡ f33464f2-96ad-4385-b1cb-2147cdd2328a
-moseq_model["labels"]
+# ╔═╡ 8000a2de-6dca-44e2-8786-76ba4a0f7d24
+function make_behavioral_data(T_full, K, features, num_trials=100)
+	kmeans_result = kmeans(features, K)
+	for _ in 1:num_trials
+		r = kmeans(features, K)
+		if r.totalcost < kmeans_result.totalcost
+			kmeans_result = r
+		end
+	end
+	
+	ω = kmeans_result.assignments	
+	
+	M = size(T_full, 2)
+	T_reduced = zeros(K, M)
+	for (k, m) in Iterators.product(1:K, 1:M)
+		T_reduced[k, m] = sum(T_full[ω .== k, m])
+	end
+	
+	return T_reduced, kmeans_result
+end
 
 # ╔═╡ 8f0bc060-ca31-42ee-adfb-879290c5e17b
-K = 5
-
-# ╔═╡ 8000a2de-6dca-44e2-8786-76ba4a0f7d24
-function make_behavioral_data(T_full, K)
-	kmeans_result = kmeans(T_full', K)
-	return Matrix(kmeans_result.centers')
-end
+K = 6
 
 # ╔═╡ fc16c6bc-14da-449b-913e-2dff6cc366d1
 md"""
@@ -155,13 +170,13 @@ md"""
 num_train = 8
 
 # ╔═╡ 5ba23aaf-67ea-4245-a804-754384c80751
-K_model = 5
+K_model = 6
 
 # ╔═╡ baf91f83-9ecf-4804-ae18-d64da672d299
-K_sweep = 1:20
+K_sweep = 1:10
 
 # ╔═╡ db42113d-3a57-4a6a-88dd-8a6bae6ba3bf
-seeds = 1:3
+seeds = 1:1
 
 # ╔═╡ 21d3ea3c-1b42-459a-a36d-0fa930a82438
 @bind K_analyze Slider(K_sweep)
@@ -173,6 +188,12 @@ K_analyze
 md"""
 ## Analyze results
 """
+
+# ╔═╡ 02532269-0bf3-4abf-9802-013329137a26
+n_layout = 2
+
+# ╔═╡ 1b5be090-af08-4fea-ac08-4c63b321fb25
+@bind k_start Slider(1:K-n_layout+1)
 
 # ╔═╡ f38c7447-3ef6-4b1f-b07b-19b08f2837eb
 theme(:default, titlefont=(:Times, 8), guidefont=(:Times, 8), tickfont=(:Times, 8))
@@ -283,34 +304,27 @@ begin
 	end
 end
 
-# ╔═╡ c6eba586-ed5c-454c-b278-c3ec11834ba2
-syllable_df
-
-# ╔═╡ 5448acb6-01ea-4dcd-9a57-5136a5280b44
-moseq_df
-
-# ╔═╡ 86362a4b-8f15-4373-9055-2f9805b19b56
-length(sort(unique(moseq_df[:, "labels (frames sort)"])))
-
-# ╔═╡ 1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
-let
-	Random.seed!(1)
-	_T = make_behavioral_data(T_full, K)
-
-	plot()
-	for m in 1:M
-		plot!(_T[:, m], lw=3, 
-			c=findfirst(x -> x==drugs[m], unique(drugs)), label=nothing
-		)
+# ╔═╡ 44dae5a4-4da2-46bd-88ff-ae2ca00a96d0
+begin
+	syllable_map = []
+	for syl in 0:(K_full-1)
+		ind = findfirst(x -> x == syl, moseq_df[:, "labels (usage sort)"])
+		push!(syllable_map, moseq_df[ind, "labels (original)"])
 	end
-	
-	plot!()
 end
+
+# ╔═╡ 7e72c8c4-6b96-41b3-a1ba-320d8444f625
+ar_matrices = moseq_model["Q"][syllable_map .+ 1, :, :];
+
+# ╔═╡ 6dc6d85d-e176-4133-9c5e-2664c1b03f03
+syllable_features = Matrix(hcat([reshape(ar_matrices[k, :, :], :) for k in 1:K_full]...));
 
 # ╔═╡ 7cf5342d-ad82-46ab-acba-fcf7e399c042
 let
-	A = T_full'
+	Random.seed!(1)
+	A = syllable_features
 	d, n = size(A)
+	_K = K
 	
 	# De-mean
 	col_means = mean(A, dims=2)[:, 1]
@@ -320,9 +334,9 @@ let
 	u, s, v = svd(Ā)
 	
 	# Run k-means
-	kmeans_result = kmeans(A, K)
-	for _ in 1:50
-		r = kmeans(A, K)
+	kmeans_result = kmeans(A, _K, init=:kmpp)
+	for _ in 1:100
+		r = kmeans(A, _K, init=:kmpp)
 		if r.totalcost < kmeans_result.totalcost
 			kmeans_result = r
 		end
@@ -330,18 +344,20 @@ let
 	
 	centroids = (kmeans_result.centers .- col_means)' * u[:, 1:2] * diagm(1 ./ s[1:2])
 	labels = kmeans_result.assignments
-
-	# return Matrix(kmeans_result.centers')
 	
 	plt_data = scatter(
 		v[:, 1], v[:, 2], 
 		label=false, c=labels,
 		title="cost=$(kmeans_result.totalcost)"
 	)
-	scatter!(centroids[:, 1], centroids[:, 2], c=1:K, ms=10, shape=:star5, label=false)
+	scatter!(centroids[:, 1], centroids[:, 2], 
+		c=1:K, ms=10, shape=:star5, label=false,
+		#xlim=(-0.1, 0.1), ylim=(-0.1, 0.1),
+	)
 	plt_spectra = plot([0; cumsum(s)] / sum(s), label=false, lw=4, marker=:Circle, 
-		xlabel="num principal components", ylabel="variance explained")
-	plt_weights = bar(1:K, [sum(labels .== k) for k in 1:K], label=false,
+		xlabel="num principal components", ylabel="variance explained",
+	)
+	plt_weights = bar(1:_K, sort([sum(labels .== k) for k in 1:_K]), label=false,
 		title="cluster weights")
 	
 	l = @layout [
@@ -349,6 +365,46 @@ let
 		[b{0.5w} c]
 	]
 	plot(plt_data, plt_spectra, plt_weights, layout=l)
+	
+	#sort(kmeans_result.wcounts)
+	#plot!(plt_data, size=(400, 400))
+end
+
+# ╔═╡ 17bb3a7b-ace8-49ee-af2e-b66ed5c904fe
+let
+	K_max = 10
+	costs = [make_behavioral_data(T_full, k, syllable_features)[2].totalcost for k in 1:K_max]
+	
+	plot(1:K_max, costs, label=nothing, lw=4)
+	plot!(size=(600, 200), ylabel="clustering error", xlabel="number of clusters")
+	plot!(bottom_margin=10Plots.pt)
+end
+
+# ╔═╡ 1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
+let
+	#Random.seed!(1)
+	_T, kmr = make_behavioral_data(T_full, K, syllable_features)
+	ordering = sort(1:K, by=k -> sum(_T[k, :]), rev=true)
+	
+	group = m -> findfirst(x -> x==drugs[m], unique(drugs))
+	groups = group.(1:M)
+
+	plot()
+	for m in 1:M
+		plot!(_T[ordering, m], lw=2, alpha=0.5, 
+			c=groups[m], label=nothing
+		)
+	end
+	
+	for gr in unique(groups)
+		plot!(
+			sum(_T[ordering, groups .== gr], dims=2)[:, 1] / sum(groups .== gr),
+			label=nothing,
+			lw=4, color=gr,
+		)
+	end
+	
+	plot!(title="loss = $(kmr.totalcost)", size=(600, 300))
 end
 
 # ╔═╡ adefe3ea-955f-4518-8925-2a6e223f530a
@@ -383,9 +439,6 @@ invQ = inv(Q);
 # ╔═╡ 0f051b14-aca7-4095-be2d-7e4869fd7e89
 @bind zmin Slider(1:dims[3])
 
-# ╔═╡ ee432e1e-427e-47f7-b399-577d12afd1bc
-"z = $zmin"
-
 # ╔═╡ 0b7be81d-ed5e-4867-a3ec-d0e58164371f
 zslice = zmin:zmin;
 
@@ -394,6 +447,9 @@ heatmap(
 	sum(reshape(Q[:, 100], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
 	yflip=true, size=(300, 300), aspect_ratio=1, frame=:none, colorbar=false
 )
+
+# ╔═╡ ee432e1e-427e-47f7-b399-577d12afd1bc
+"z = $zmin"
 
 # ╔═╡ 8efbc23a-f6eb-4653-b5e2-e800c44c6dcb
 begin
@@ -417,23 +473,23 @@ plt1 = heatmap(
 
 # ╔═╡ 14172616-28b8-4be6-83e7-e193104ec91b
 function fit_model(
-	N_obs, drugs, T_full, K, num_train; 
-	seed=nothing, η=5.0, num_iter=30,
+	N_obs, drugs, T_full, syllable_features, K, num_train; 
+	seed=1, η=5.0, num_iter=30,
 )
 	seed !== nothing && Random.seed!(seed)
 	
 	# Make behavioral data
-	T = make_behavioral_data(T_full, K)
+	T, kmr = make_behavioral_data(T_full, K, syllable_features)
 	
 	# Split into train and test sets
-	data_inds = shuffle(1:M)
+	data_inds = 1:M  #shuffle(1:M)
 	train_set = data_inds[1:num_train]
 	test_set = data_inds[(num_train+1):M]
 	
 	N_train, d_train, T_train = N_obs[train_set, :], drugs[train_set], T[:, train_set]
 	N_test, d_test, T_test = N_obs[test_set, :], drugs[test_set], T[:, test_set]
 	
-	α = [sum(N_train[:, v]) + 1 for v in 1:V] / M
+	α = [sum(N_train[d_train .== 10, v]) + 1 for v in 1:V] / sum(d_train .== 10)
 	
 	# Set up training loop
 	train_obj = (a, w) -> 
@@ -457,14 +513,18 @@ function fit_model(
 	data=(
 		N_train=N_train, d_train=d_train, T_train=T_train,
 		N_test=N_test, d_test=d_test, T_test=T_test, α=α, T=T,
+		kmr=kmr,
 	)
 	
-	return model, train_hist, test_hist, data
+	return (model=model, train_hist=train_hist, test_hist=test_hist, data=data)
 end
 
 # ╔═╡ 35ab93f7-e79a-4092-b139-fa1088351ef2
 model, train_hist, test_hist, data = 
-	fit_model(N_obs, drugs, T_full, K_model, num_train, η=5.0);
+	fit_model(N_obs, drugs, T_full, syllable_features, K_model, num_train, η=2.0, seed=1);
+
+# ╔═╡ a528bdbb-cce2-4293-a018-2906688f6f1e
+[findall(i -> data.kmr.assignments[i] == k, 1:K_full) for k in 1:K_model]
 
 # ╔═╡ 36c57ed0-41e6-438a-8650-0fea071393f5
 begin
@@ -479,14 +539,14 @@ begin
 	for (sd, num_syll) in Iterators.product(seeds, K_sweep)
 		println("Fitting model with K=$num_syll")
 		
-		@time r = fit_model(N_obs, drugs, T_full, num_syll, num_train, η=5.0, seed=sd)
+		@time r = fit_model(N_obs, drugs, T_full, syllable_features, num_syll, num_train, η=1.0, seed=sd)
 		
 		results[sd, num_syll] = r
 	end
 end
 
 # ╔═╡ 06df7075-0646-41a2-9e64-4b892abbb01f
-plot([r[3] for r in results[:, K_analyze]], size=(600, 200), label=nothing, lw=3)
+plot([r.test_hist for r in results[:, K_analyze]], size=(600, 200), label=nothing, lw=3)
 
 # ╔═╡ 6eb672d3-24c3-4475-9555-6739adc2377e
 [r[3][end] for r in results]
@@ -530,51 +590,72 @@ plt_atlas = heatmap(
 	sum(labeled_atlas[:, :, Int.(atlas_scale*zslice)], dims=3)[:, :, 1]', 
 	colorbar=false, aspect_ratio=1, frame=:none, title="atlas");
 
-# ╔═╡ fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# ╔═╡ fa8753a6-0b74-4597-986d-44785a0f84ad
 # Plot behavior intensities
 begin
 	cmax_a = maximum(model.a)
-	cmax_w = maximum(model.w)
-	subplts = []
-	for selected_syllable in 1:K
-		push!(subplts, heatmap(
+	subplts_a = []
+	for selected_syllable in 1:K_model
+		push!(subplts_a, heatmap(
 			sum(reshape(model.a[selected_syllable, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
-			title="k = $selected_syllable", clim=(0, cmax_a),
-			frame=:none, aspect_ratio=1,
+			title="k = $selected_syllable", clim=(-cmax_a, cmax_a),
+			frame=:none, #aspect_ratio=,
+			c=:bluesreds
 		))
 	end
-	for di in unique(drugs)
+	
+	subplts_a = subplts_a[k_start:k_start+n_layout-1]
+	push!(subplts_a, plt_atlas)
+	
+	plot(subplts_a..., layout=(1, n_layout+1), size=(900, 300), colorbar=false)
+end
+
+# ╔═╡ fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# Plot behavior intensities
+begin
+	cmax_w = maximum(model.w)
+	subplts = []
+	for di in sort(unique(drugs))
 		push!(subplts, heatmap(
-				sum(reshape(model.w[di, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
-			title="d = $di", clim=(0, cmax_w),
+			sum(reshape(model.w[di, :], dims...)[:, :, zslice], dims=3)[:, :, 1]', 
+			title="d = $di", clim=(-cmax_w, cmax_w),
 			frame=:none, aspect_ratio=1,
+			titlefont=(:Times, 16),
+			c=:bluesreds,
+			colorbar=false
 		))
 	end
 		
 	push!(subplts, plt_atlas)
 	
-	plot(subplts..., layout=(2, 4), size=(750, 400), colorbar=false)
+	plot(subplts..., layout=(1, 3), size=(900, 300))#, colorbar=true)
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
+CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
 Clustering = "aaaa29a8-35af-508c-8bc3-b662a17a0fe5"
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Distributions = "31c24e10-a181-5473-b8eb-7969acd0382f"
 FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 NPZ = "15e1cf62-19b3-5cfa-8e77-841668bca605"
 NRRD = "9bb6cfbd-7763-5393-b1b5-1c8e09872146"
+Parquet = "626c502c-15b0-58ad-a749-f091afb673ae"
 Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 
 [compat]
+CSV = "~0.8.5"
 Clustering = "~0.14.2"
+DataFrames = "~1.2.2"
 Distributions = "~0.25.11"
 FileIO = "~1.10.1"
 NPZ = "~0.4.1"
 NRRD = "~0.6.2"
+Parquet = "~0.8.3"
 Plots = "~1.19.4"
 PlutoUI = "~0.7.9"
 """
@@ -616,11 +697,23 @@ version = "0.4.4"
 [[Base64]]
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
 
+[[BinaryProvider]]
+deps = ["Libdl", "Logging", "SHA"]
+git-tree-sha1 = "ecdec412a9abc8db54c0efc5548c64dfce072058"
+uuid = "b99e7846-7c00-51b0-8f62-c81ae34c0232"
+version = "0.5.10"
+
 [[Bzip2_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "c3598e525718abcc440f69cc6d5f60dda0a1b61e"
 uuid = "6e34b625-4abd-537c-b88f-471c36dfa7a0"
 version = "1.0.6+5"
+
+[[CSV]]
+deps = ["Dates", "Mmap", "Parsers", "PooledArrays", "SentinelArrays", "Tables", "Unicode"]
+git-tree-sha1 = "b83aa3f513be680454437a0eee21001607e5d983"
+uuid = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
+version = "0.8.5"
 
 [[Cairo_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Fontconfig_jll", "FreeType2_jll", "Glib_jll", "JLLWrappers", "LZO_jll", "Libdl", "Pixman_jll", "Pkg", "Xorg_libXext_jll", "Xorg_libXrender_jll", "Zlib_jll", "libpng_jll"]
@@ -633,6 +726,12 @@ deps = ["LinearAlgebra"]
 git-tree-sha1 = "f641eb0a4f00c343bbc32346e1217b86f3ce9dad"
 uuid = "49dc2e85-a5d0-5ad3-a950-438e2897f1b9"
 version = "0.5.1"
+
+[[CategoricalArrays]]
+deps = ["DataAPI", "Future", "JSON", "Missings", "Printf", "RecipesBase", "Statistics", "StructTypes", "Unicode"]
+git-tree-sha1 = "1562002780515d2573a4fb0c3715e4e57481075e"
+uuid = "324d7699-5711-5eae-9e2f-1d82baa6b597"
+version = "0.10.0"
 
 [[ChainRulesCore]]
 deps = ["Compat", "LinearAlgebra", "SparseArrays"]
@@ -650,6 +749,12 @@ version = "0.14.2"
 deps = ["TranscodingStreams", "Zlib_jll"]
 git-tree-sha1 = "ded953804d019afa9a3f98981d99b33e3db7b6da"
 uuid = "944b1d66-785c-5afd-91f1-9de20f533193"
+version = "0.7.0"
+
+[[CodecZstd]]
+deps = ["TranscodingStreams", "Zstd_jll"]
+git-tree-sha1 = "d19cd9ae79ef31774151637492291d75194fc5fa"
+uuid = "6b39b394-51ab-5f42-8807-6242bab2b4c2"
 version = "0.7.0"
 
 [[ColorSchemes]]
@@ -698,10 +803,21 @@ git-tree-sha1 = "9f02045d934dc030edad45944ea80dbd1f0ebea7"
 uuid = "d38c429a-6771-53c6-b99e-75d170b6e991"
 version = "0.5.7"
 
+[[Crayons]]
+git-tree-sha1 = "3f71217b538d7aaee0b69ab47d9b7724ca8afa0d"
+uuid = "a8cc5b0e-0ffa-5ad4-8c14-923d3ee1735f"
+version = "4.0.4"
+
 [[DataAPI]]
 git-tree-sha1 = "ee400abb2298bd13bfc3df1c412ed228061a2385"
 uuid = "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a"
 version = "1.7.0"
+
+[[DataFrames]]
+deps = ["Compat", "DataAPI", "Future", "InvertedIndices", "IteratorInterfaceExtensions", "LinearAlgebra", "Markdown", "Missings", "PooledArrays", "PrettyTables", "Printf", "REPL", "Reexport", "SortingAlgorithms", "Statistics", "TableTraits", "Tables", "Unicode"]
+git-tree-sha1 = "d785f42445b63fc86caa08bb9a9351008be9b765"
+uuid = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+version = "1.2.2"
 
 [[DataStructures]]
 deps = ["Compat", "InteractiveUtils", "OrderedCollections"]
@@ -717,6 +833,11 @@ version = "1.0.0"
 [[Dates]]
 deps = ["Printf"]
 uuid = "ade2ca70-3891-5945-98fb-dc099432e06a"
+
+[[Decimals]]
+git-tree-sha1 = "e98abef36d02a0ec385d68cd7dadbce9b28cbd88"
+uuid = "abce61dc-4473-55a0-ba07-351d65e31d42"
+version = "0.4.1"
 
 [[DelimitedFiles]]
 deps = ["Mmap"]
@@ -826,6 +947,10 @@ git-tree-sha1 = "aa31987c2ba8704e23c6c8ba8a4f769d5d7e4f91"
 uuid = "559328eb-81f9-559d-9380-de523a88c83c"
 version = "1.0.10+0"
 
+[[Future]]
+deps = ["Random"]
+uuid = "9fa8497b-333b-5362-9e8d-4d0656e87820"
+
 [[GLFW_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Libglvnd_jll", "Pkg", "Xorg_libXcursor_jll", "Xorg_libXi_jll", "Xorg_libXinerama_jll", "Xorg_libXrandr_jll"]
 git-tree-sha1 = "dba1e8614e98949abfa60480b13653813d8f0157"
@@ -911,6 +1036,12 @@ deps = ["Dates", "EllipsisNotation", "Statistics"]
 git-tree-sha1 = "3cc368af3f110a767ac786560045dceddfc16758"
 uuid = "8197267c-284f-5f27-9208-e0e47529a953"
 version = "0.5.3"
+
+[[InvertedIndices]]
+deps = ["Test"]
+git-tree-sha1 = "15732c475062348b0165684ffe28e85ea8396afc"
+uuid = "41ab1584-1d38-5bbf-9106-f11c6c58b48f"
+version = "1.0.0"
 
 [[IterTools]]
 git-tree-sha1 = "05110a2ab1fc5f932622ffea2a003221f4782c18"
@@ -1039,6 +1170,12 @@ version = "2.36.0+0"
 [[LinearAlgebra]]
 deps = ["Libdl"]
 uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+
+[[LittleEndianBase128]]
+deps = ["Test"]
+git-tree-sha1 = "2cad132b52c86e0ccfc75116362ab57f0047893a"
+uuid = "1724a1d5-ab78-548d-94b3-135c294f96cf"
+version = "0.3.0"
 
 [[LogExpFunctions]]
 deps = ["DocStringExtensions", "LinearAlgebra"]
@@ -1176,6 +1313,12 @@ git-tree-sha1 = "0fa5e78929aebc3f6b56e1a88cf505bb00a354c4"
 uuid = "5432bcbf-9aad-5242-b902-cca2824c8663"
 version = "0.5.8"
 
+[[Parquet]]
+deps = ["CategoricalArrays", "CodecZlib", "CodecZstd", "DataAPI", "Dates", "Decimals", "LittleEndianBase128", "Missings", "Mmap", "SentinelArrays", "Snappy", "Tables", "Thrift"]
+git-tree-sha1 = "7e811ac653d0363ebf50cae76adc8f2e290eb2b6"
+uuid = "626c502c-15b0-58ad-a749-f091afb673ae"
+version = "0.8.3"
+
 [[Parsers]]
 deps = ["Dates"]
 git-tree-sha1 = "94bf17e83a0e4b20c8d77f6af8ffe8cc3b386c0a"
@@ -1216,11 +1359,23 @@ git-tree-sha1 = "44e225d5837e2a2345e69a1d1e01ac2443ff9fcb"
 uuid = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
 version = "0.7.9"
 
+[[PooledArrays]]
+deps = ["DataAPI", "Future"]
+git-tree-sha1 = "cde4ce9d6f33219465b55162811d8de8139c0414"
+uuid = "2dfb63ee-cc39-5dd5-95bd-886bf059d720"
+version = "1.2.1"
+
 [[Preferences]]
 deps = ["TOML"]
 git-tree-sha1 = "00cfd92944ca9c760982747e9a1d0d5d86ab1e5a"
 uuid = "21216c6a-2e73-6563-6e65-726566657250"
 version = "1.2.2"
+
+[[PrettyTables]]
+deps = ["Crayons", "Formatting", "Markdown", "Reexport", "Tables"]
+git-tree-sha1 = "0d1245a357cc61c8cd61934c07447aa569ff22e6"
+uuid = "08abe8d2-0d0c-5749-adfa-8a2ac140af0d"
+version = "1.1.0"
 
 [[Printf]]
 deps = ["Unicode"]
@@ -1300,6 +1455,12 @@ git-tree-sha1 = "0b4b7f1393cff97c33891da2a0bf69c6ed241fda"
 uuid = "6c6a2e73-6563-6170-7368-637461726353"
 version = "1.1.0"
 
+[[SentinelArrays]]
+deps = ["Dates", "Random"]
+git-tree-sha1 = "a3a337914a035b2d59c9cbe7f1a38aaba1265b02"
+uuid = "91c51154-3ec4-41a3-a24f-3f23e20d615c"
+version = "1.3.6"
+
 [[Serialization]]
 uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
@@ -1318,6 +1479,12 @@ deps = ["InteractiveUtils", "MacroTools"]
 git-tree-sha1 = "5d7e3f4e11935503d3ecaf7186eac40602e7d231"
 uuid = "699a6c99-e7fa-54fc-8d76-47d257e15c1d"
 version = "0.9.4"
+
+[[Snappy]]
+deps = ["BinaryProvider", "Libdl", "Random", "Test"]
+git-tree-sha1 = "25620a91907972a05863941d6028791c2613888e"
+uuid = "59d4ed8c-697a-5b28-a4c7-fe95c22820f9"
+version = "0.3.0"
 
 [[Sockets]]
 uuid = "6462fe0b-24de-5631-8697-dd941f90decc"
@@ -1383,6 +1550,12 @@ git-tree-sha1 = "44b3afd37b17422a62aea25f04c1f7e09ce6b07f"
 uuid = "09ab397b-f2b6-538f-b94a-2f83cf4a842a"
 version = "0.5.1"
 
+[[StructTypes]]
+deps = ["Dates", "UUIDs"]
+git-tree-sha1 = "e36adc471280e8b346ea24c5c87ba0571204be7a"
+uuid = "856f2bd8-1eba-4b0a-8007-ebc267875bd4"
+version = "1.7.2"
+
 [[SuiteSparse]]
 deps = ["Libdl", "LinearAlgebra", "Serialization", "SparseArrays"]
 uuid = "4607b0f0-06f3-5cda-b6b1-a6196a1729e9"
@@ -1415,6 +1588,18 @@ uuid = "a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"
 [[Test]]
 deps = ["InteractiveUtils", "Logging", "Random", "Serialization"]
 uuid = "8dfed614-e22c-5e08-85e1-65c5234f0b40"
+
+[[Thrift]]
+deps = ["Distributed", "Sockets", "ThriftJuliaCompiler_jll"]
+git-tree-sha1 = "1741bd68c3d4b4b397391d6d3d16bc100b267003"
+uuid = "8d9c9c80-f77e-5080-9541-c6f69d204e22"
+version = "0.8.0"
+
+[[ThriftJuliaCompiler_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "7ecfd6e1d52c8ad58443a1facf2a2ab691cc7355"
+uuid = "815b9798-8dd0-5549-95cc-3cf7d01bce66"
+version = "0.12.0+0"
 
 [[TranscodingStreams]]
 deps = ["Random", "Test"]
@@ -1658,6 +1843,7 @@ version = "0.9.1+5"
 """
 
 # ╔═╡ Cell order:
+# ╠═df6c8435-f7b6-4b1c-b745-2188c3aa2654
 # ╠═22083ca4-e7ed-11eb-1011-dd7e7368840e
 # ╟─d6aba287-2a37-4d41-94c4-2f7dfe9e8582
 # ╟─5cec70c4-e412-45ae-9f5f-c79a11aee8b0
@@ -1667,18 +1853,18 @@ version = "0.9.1+5"
 # ╠═4d7fac78-0288-4616-94e6-7237ff3b00e3
 # ╠═4c7ca773-3b76-4f91-a563-9923f62697ca
 # ╟─5d335b70-c076-4ddb-a8fc-697e836e2005
-# ╠═cc38698c-f164-4594-8248-eedaabe1711f
 # ╠═69abc932-c7b3-4149-8e1b-d377c118e9ac
+# ╠═cc38698c-f164-4594-8248-eedaabe1711f
 # ╠═5f5f7887-3433-4794-908b-25493cce476e
-# ╠═f33464f2-96ad-4385-b1cb-2147cdd2328a
-# ╠═c6eba586-ed5c-454c-b278-c3ec11834ba2
-# ╠═5448acb6-01ea-4dcd-9a57-5136a5280b44
-# ╠═86362a4b-8f15-4373-9055-2f9805b19b56
+# ╠═44dae5a4-4da2-46bd-88ff-ae2ca00a96d0
+# ╠═7e72c8c4-6b96-41b3-a1ba-320d8444f625
+# ╠═6dc6d85d-e176-4133-9c5e-2664c1b03f03
 # ╠═da0ce1a5-090c-40d6-8f93-b8947de8e5fd
-# ╠═8f0bc060-ca31-42ee-adfb-879290c5e17b
 # ╠═8000a2de-6dca-44e2-8786-76ba4a0f7d24
-# ╠═1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
-# ╠═7cf5342d-ad82-46ab-acba-fcf7e399c042
+# ╠═17bb3a7b-ace8-49ee-af2e-b66ed5c904fe
+# ╠═8f0bc060-ca31-42ee-adfb-879290c5e17b
+# ╟─1b886a75-4a9b-452c-a9bc-a9f6e1e0d875
+# ╟─7cf5342d-ad82-46ab-acba-fcf7e399c042
 # ╟─fc16c6bc-14da-449b-913e-2dff6cc366d1
 # ╠═7a5a4a75-d6f6-4cf3-87bd-c6eed32bde4c
 # ╠═adefe3ea-955f-4518-8925-2a6e223f530a
@@ -1704,8 +1890,9 @@ version = "0.9.1+5"
 # ╠═51bf727d-6876-4b63-8d43-fb7c25d9895f
 # ╟─ae8342ba-22d3-4497-a57e-7690dc25c105
 # ╠═6278bd04-7961-4c55-bfbd-2a0ed6ca0ead
-# ╠═14172616-28b8-4be6-83e7-e193104ec91b
+# ╟─14172616-28b8-4be6-83e7-e193104ec91b
 # ╠═5ba23aaf-67ea-4245-a804-754384c80751
+# ╠═a528bdbb-cce2-4293-a018-2906688f6f1e
 # ╠═35ab93f7-e79a-4092-b139-fa1088351ef2
 # ╠═36c57ed0-41e6-438a-8650-0fea071393f5
 # ╠═c5975c6f-96a4-4d72-8c2d-47ac8277cebc
@@ -1718,11 +1905,14 @@ version = "0.9.1+5"
 # ╠═6eb672d3-24c3-4475-9555-6739adc2377e
 # ╠═e04f49a7-3224-4098-9414-6ec923d7f6bf
 # ╟─bd7717d5-4d86-47c7-b9d2-d62bfb8daa01
+# ╟─0b7be81d-ed5e-4867-a3ec-d0e58164371f
+# ╠═02532269-0bf3-4abf-9802-013329137a26
+# ╠═1b5be090-af08-4fea-ac08-4c63b321fb25
+# ╟─fa8753a6-0b74-4597-986d-44785a0f84ad
+# ╠═fe1e19d7-7481-44eb-b37e-60a2e20dfc70
+# ╟─f38c7447-3ef6-4b1f-b07b-19b08f2837eb
 # ╟─0f051b14-aca7-4095-be2d-7e4869fd7e89
 # ╟─ee432e1e-427e-47f7-b399-577d12afd1bc
-# ╟─0b7be81d-ed5e-4867-a3ec-d0e58164371f
-# ╠═fe1e19d7-7481-44eb-b37e-60a2e20dfc70
-# ╠═f38c7447-3ef6-4b1f-b07b-19b08f2837eb
 # ╠═5f5940a2-f327-4989-9169-b23e8ec3a8d7
 # ╟─5852233f-58b3-469b-8f94-8c17edf030a0
 # ╟─352e6f3c-59d4-412d-b0bf-97fc220413c4

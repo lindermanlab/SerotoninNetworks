@@ -48,9 +48,9 @@ We will fit this model by alternating between MAP estimation (for updating the p
 \log p(\Theta|Y) &= \log p(Y|\Theta) + \log(\Theta)\\
 &= \sum_i \log p(y_i | B,C) + \sum_{i,j}\log p(B_{i,j}|\theta_{i,j}^B, \alpha, \beta)+
 \sum_{i,j}\log p(C_{i,j}|\theta_{i,j}^C, \mu, \nu)\\
-&= \sum_i \log\left[\text{Pois} (y_i | \exp\{X^T BC\})\right] \\
-&\quad\quad\quad+\sum_{i,j}\log\left[\theta_{ij}^B \cdot \text{Gamma}(\alpha,\beta) + (1-\theta_{ij}^B) \cdot \delta(b_{ij})\right] \\
-&\quad\quad\quad\quad\quad\quad+\sum_{i,j}\log\left[\theta_{ij}^C \cdot \text{Gamma}(\mu,\nu) + (1-\theta_{ij}^C) \cdot \delta(c_{ij})\right]
+&= \sum_i \log\left[\text{Pois} (y_i | [\exp\{X^T BC\}]_i)\right] \\
+&\quad\quad\quad+\sum_{i,j}\log\left[\theta_{ij}^B \cdot \text{Gamma}(b_{ij}|\alpha,\beta) + (1-\theta_{ij}^B) \cdot \delta(b_{ij})\right] \\
+&\quad\quad\quad\quad\quad\quad+\sum_{i,j}\log\left[\theta_{ij}^C \cdot \text{Gamma}(c_{ij}|\mu,\nu) + (1-\theta_{ij}^C) \cdot \delta(c_{ij})\right]
 \end{align}
 ```
 
@@ -58,10 +58,10 @@ We will fit this model by alternating between MAP estimation (for updating the p
 
 ```math
 \begin{align}
-\log p(B_{ij}|\Theta, Y) &= \frac{p(B_{ij},\Theta, Y)}{(\Theta, Y)}\\
-&\propto p(B_{ij},\Theta, Y)\\
-&= p(Y|B_{ij},\Theta)\cdot p(B_{ij}|\Theta)\cdot p(\Theta)\\
-&\propto p(Y|B_{ij},\Theta)\cdot p(B_{ij}|\Theta)
+\log p(B_{ij}=b_{ij}|\Theta, Y) &= \frac{p(B_{ij}=b_{ij},\Theta, Y)}{p(\Theta, Y)}\\
+&\propto p(B_{ij}=b_{ij},\Theta, Y)\\
+&= p(Y|B_{ij}=b_{ij},\Theta)\cdot p(B_{ij}=b_{ij}|\Theta)\cdot p(\Theta)\\
+&\propto p(Y|B_{ij}=b_{ij},\Theta)\cdot p(B_{ij}=b_{ij}|\Theta)
 \end{align}
 ```
 
@@ -70,7 +70,6 @@ We will fit this model by alternating between MAP estimation (for updating the p
 
 # ╔═╡ 9df30205-9c3c-4a6f-ab15-e3c0c1361390
 function sample_spike_and_slab(θ, α, β)
-	#Compute p(B) or p(C)
 	dim1, dim2 = size(θ)
 	D_θ = Bernoulli.(θ)
 	D_Γ = reshape([Gamma(α,1/β) for i in 1:dim1*dim2],(dim1,dim2))	

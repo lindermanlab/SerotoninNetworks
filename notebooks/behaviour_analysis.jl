@@ -9,7 +9,9 @@ begin
 	import Pkg
 	Pkg.add("NRRD")
 	Pkg.add("DataFrames")
-	using DataFrames, CSV, Parquet
+	Pkg.add("NMF")
+	Pkg.add("MultivariateStats")
+	using DataFrames, CSV, Parquet, MultivariateStats, Revise, NMF, Plots
 end
 
 # ╔═╡ c64f3de3-8974-4e93-b0b6-0fdd9df2507d
@@ -31,7 +33,7 @@ end;
 sn = ingredients("../src/SerotoninNetworks.jl")
 
 # ╔═╡ 9e6cd2fa-3466-4974-b93b-d42d419a14cb
-drugs = sn.get_drug_condition.(sn.MICE_IDS)
+drug_labels = sn.get_drug_condition.(sn.MICE_IDS)
 
 # ╔═╡ c9279de0-6e53-4821-bf13-cdbd64bdee5f
 begin
@@ -46,15 +48,12 @@ begin
 	end
 end
 
-# ╔═╡ 7671b68c-2fb2-4b0b-bde5-3ac86d0aa901
-syllable_df
-
 # ╔═╡ cd156e48-b2a5-469c-9ef4-d6b05145e3d4
 md"""
 ## NMF
 
-1. We will begin by constructing various feature matrices, $X$, encoding behavioural information
-2. We will factor these matrices using NMF to arrive at the decomposition $X = WH$
+1. We will begin by constructing various feature matrices, $X\in\mathbb{R}^{B\times M}$, encoding behavioural information
+2. We will factor these matrices using NMF to arrive at the decomposition $X = WH$, where $W \in\mathbb{R}^{B\times K}$ and $H\in\mathbb{R}^{K\times M}$
 3. The cluster identity for each observation is given by the index of the maximum loading in each column of $H$
 4. The cluster centroids are given by the rows of $W$
 
@@ -64,6 +63,40 @@ Interpretation:
 
 Note: we can also do this for voxelized c-fos data
 """
+
+# ╔═╡ 4987df7b-0b76-4b01-b5d8-990cf5d2bece
+function compute_NMF_decomposition(X, k)
+	r = nnmf(X, k; alg=:multmse, maxiter=30, tol=1.0e-4)
+	return r.W, r.H
+end
+
+# ╔═╡ d706e924-9889-4653-a62e-52be223d768f
+function get_clusters(H)
+	return map(argmax, eachrow(H'))
+end
+
+# ╔═╡ e52ee2ad-babe-4472-b852-c6a8bf981a0c
+function make_plot(W,H,cluster_labels,drug_labels)
+	#do PCA decomp
+	pca_obj = fit(PCA, W'; maxoutdim=100)
+	pca_proj = MultivariateStats.transform(pca_obj, H)
+	#take only the first 2 dimensions
+	H_reduced = pca_proj[1:2,:]
+	#plot each of the vectors
+	scatter(H_reduced[1,:], H_reduced[2,:], c=drug_labels, title="NMF Clusters")
+end
+
+# ╔═╡ da6b0db5-ab9a-48c2-bc60-05bd19d2a900
+begin
+	#compute the NMF decomposition
+	W,H = compute_NMF_decomposition(T_full, 2) #returns W(B x K) and H(K x M)
+	
+	#identify which cluster each mouse belongs to 
+	cluster_labels = get_clusters(H) #returns a vector of length M
+	
+	#project the low-rank representations and the cluster centroids into the first 2 PCs, then plot. Colour-code according to drug condition
+	make_plot(W,H,cluster_labels,drug_labels)
+end
 
 # ╔═╡ 51e49f41-bff4-4c9c-9baa-a678cf025108
 md"""
@@ -120,8 +153,11 @@ end
 # ╠═c64f3de3-8974-4e93-b0b6-0fdd9df2507d
 # ╠═9e6cd2fa-3466-4974-b93b-d42d419a14cb
 # ╠═c9279de0-6e53-4821-bf13-cdbd64bdee5f
-# ╠═7671b68c-2fb2-4b0b-bde5-3ac86d0aa901
 # ╟─cd156e48-b2a5-469c-9ef4-d6b05145e3d4
+# ╟─4987df7b-0b76-4b01-b5d8-990cf5d2bece
+# ╟─d706e924-9889-4653-a62e-52be223d768f
+# ╠═e52ee2ad-babe-4472-b852-c6a8bf981a0c
+# ╠═da6b0db5-ab9a-48c2-bc60-05bd19d2a900
 # ╠═51e49f41-bff4-4c9c-9baa-a678cf025108
 # ╟─91e6edc7-3ccf-4e6d-8e2e-dc5ea4dced8c
 # ╟─3100a011-d864-4cae-8dce-d4092ae011bc

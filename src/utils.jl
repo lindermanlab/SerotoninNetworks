@@ -125,6 +125,7 @@ function process_moseq_data(syll_df)
     # Process the syllable summary dataframe
     K = maximum(syll_df.syllable)+1
     summary = Dict()
+    syll_df[!,"name"] .= ""
 
     for m in 1:length(mouse_names)
         name = "mouse"*string(m)
@@ -135,6 +136,7 @@ function process_moseq_data(syll_df)
 
             indices = (syll_df.SessionName .== session) .& (syll_df.SubjectName .== name)
             sub_syll = syll_df[indices,:]
+            syll_df[indices,"name"] .= mouse_ID
 
             usage = zeros(K)
             for k in 0:K-1

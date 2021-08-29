@@ -32,7 +32,7 @@ end;
 # ╔═╡ 8b0c1bbd-7254-422a-ac8c-2ec163b180c4
 sn = ingredients("../src/SerotoninNetworks.jl")
 
-# ╔═╡ 9e6cd2fa-3466-4974-b93b-d42d419a14cb
+# ╔═╡ 6b1d102b-2ba5-4666-81b8-68cf7a147515
 drug_labels = sn.get_drug_condition.(sn.MICE_IDS)
 
 # ╔═╡ c9279de0-6e53-4821-bf13-cdbd64bdee5f
@@ -79,17 +79,18 @@ end
 function make_plot(W,H,cluster_labels,drug_labels)
 	#do PCA decomp
 	pca_obj = fit(PCA, W'; maxoutdim=100)
-	pca_proj = MultivariateStats.transform(pca_obj, H)
 	#take only the first 2 dimensions
-	H_reduced = pca_proj[1:2,:]
+	H_reduced = MultivariateStats.transform(pca_obj, H)[1:2,:]
+	W_reduced = MultivariateStats.transform(pca_obj, W')[:,1:2]
 	#plot each of the vectors
-	scatter(H_reduced[1,:], H_reduced[2,:], c=drug_labels, title="NMF Clusters")
+	scatter(H_reduced[1,:], H_reduced[2,:], c=drug_labels, title="NMF Clusters", palette = :Paired_12, label="Data")
+	scatter!(W_reduced[:,1], W_reduced[:,2], palette = :Paired_12, markershape=:star5, label="Centroids")
 end
 
 # ╔═╡ da6b0db5-ab9a-48c2-bc60-05bd19d2a900
 begin
 	#compute the NMF decomposition
-	W,H = compute_NMF_decomposition(T_full, 2) #returns W(B x K) and H(K x M)
+	W,H = compute_NMF_decomposition(T_full, 10) #returns W(B x K) and H(K x M)
 	
 	#identify which cluster each mouse belongs to 
 	cluster_labels = get_clusters(H) #returns a vector of length M
@@ -151,7 +152,7 @@ end
 # ╠═ed5d6df8-088f-11ec-1700-2dd0ceac6c0f
 # ╠═8b0c1bbd-7254-422a-ac8c-2ec163b180c4
 # ╠═c64f3de3-8974-4e93-b0b6-0fdd9df2507d
-# ╠═9e6cd2fa-3466-4974-b93b-d42d419a14cb
+# ╠═6b1d102b-2ba5-4666-81b8-68cf7a147515
 # ╠═c9279de0-6e53-4821-bf13-cdbd64bdee5f
 # ╟─cd156e48-b2a5-469c-9ef4-d6b05145e3d4
 # ╟─4987df7b-0b76-4b01-b5d8-990cf5d2bece

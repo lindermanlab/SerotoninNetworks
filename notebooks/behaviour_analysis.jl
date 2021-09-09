@@ -170,9 +170,9 @@ md"""
 # ╔═╡ 09b733c5-59c9-4970-a2e5-1421d347aefe
 let
 	mice_saline = (drug_labels .== SALINE)
-	#normalization = mean(X[:, mice_saline], dims=2)[:, 1] .+ (1/B)
-	#normalization = normalization / sum(normalization)
-	normalization = ones(B)
+	normalization = mean(X[:, mice_saline], dims=2)[:, 1] .+ (1/B)
+	normalization = normalization / sum(normalization)
+	#normalization = ones(B)
 	
 	
 	plot()
@@ -409,7 +409,7 @@ md"""
 # ╠═1368b97f-08a4-4216-be05-ce8bce58b9f7
 # ╟─506de164-2043-46cb-8ec6-6b974b132b4e
 # ╟─6b666483-7e33-46f2-a4c9-e0e1eefd2d8b
-# ╠═277b4f19-3928-4ec2-8b28-8d481f6e2bcc
+# ╟─277b4f19-3928-4ec2-8b28-8d481f6e2bcc
 # ╠═e5bc2eec-62b9-4c92-848b-535b5411ce51
 # ╟─80f2e025-f204-403c-a52f-afa1f471598a
 # ╠═09b733c5-59c9-4970-a2e5-1421d347aefe

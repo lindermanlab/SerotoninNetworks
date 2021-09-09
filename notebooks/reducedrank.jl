@@ -6,10 +6,7 @@ using InteractiveUtils
 
 # ╔═╡ ab4bc97c-04e9-11ec-2d4c-ed0004bd628e
 begin
-	import Pkg
-	Pkg.add("Optim")
-	Pkg.add("Flux")
-	Pkg.add("SpecialFunctions")
+	import Pkg; Pkg.activate("..")
 	using SpecialFunctions
 	using Flux
 	using LinearAlgebra
@@ -17,6 +14,12 @@ begin
 	using PlutoUI
 	using Plots
 end
+
+# ╔═╡ 27335401-a1e1-4a30-9414-34778d4e0cde
+using Distributions: Bernoulli
+
+# ╔═╡ 8c389453-47f6-419e-b566-17b53d6ac371
+using SpecialFunctions: gamma
 
 # ╔═╡ aaadcbdd-c8d2-4a5b-9963-8596a0c4ca30
 md"""
@@ -26,7 +29,7 @@ md"""
 
 **Model** We posit that the c-fos expression pattern in each of the $V$ voxels is iid Poisson distributed conditioned on a reduced-rank representation of its behavioural covariates:
 
-$$Y \sim \text{Pois}(\exp[{X^TBC}])$$
+$$Y \sim \text{Pois}(\exp[{XBC}])$$
 
 -Let $B \in \mathbb{R}^{N\times K}$ be a sparse matrix representing the correspondence between each of the behavioural covariates and reduced-rank factors. We draw $B$ from a spike-and-slab prior that is essentially a mixture of a Gamma (the "slab") and a delta-dirac ("spike") centered at zero: $B_{ij}^B\sim \theta_{ij} \cdot \text{Gamma}(\alpha,\beta) + (1-\theta_{ij}^B) \cdot \delta(b_{ij})$. Here, $\theta_{ij}^B$ represents the parameterization of the Bernouilli prior on the spike-and-slab formulation for $B$
 
@@ -67,6 +70,9 @@ We will fit this model by alternating between MAP estimation (for updating the p
 
 
 """
+
+# ╔═╡ b2747557-b4e7-4294-885e-499ca1637257
+Distributions.Bernoulli
 
 # ╔═╡ 9df30205-9c3c-4a6f-ab15-e3c0c1361390
 function sample_spike_and_slab(θ, α, β)
@@ -285,6 +291,9 @@ plot(1:length(C_loss), C_loss)
 # ╠═ab4bc97c-04e9-11ec-2d4c-ed0004bd628e
 # ╟─aaadcbdd-c8d2-4a5b-9963-8596a0c4ca30
 # ╟─b44a0622-58aa-4335-a737-4565a817d765
+# ╠═b2747557-b4e7-4294-885e-499ca1637257
+# ╠═27335401-a1e1-4a30-9414-34778d4e0cde
+# ╠═8c389453-47f6-419e-b566-17b53d6ac371
 # ╠═1fd6281e-7b74-436a-88e1-31723b360adf
 # ╠═9df30205-9c3c-4a6f-ab15-e3c0c1361390
 # ╠═1bf47231-196e-451c-b0d5-7ca5a2718790

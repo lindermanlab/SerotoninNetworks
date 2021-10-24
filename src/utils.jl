@@ -35,7 +35,7 @@ function translate_brains(map, session, subject)
     return brain_idx, drug_idx
 end
 
-function get_drug_condition(mouse_id::String)
+function get_drug_condition(mouse_id::AbstractString)
     map = read_translator()
     id = lstrip(mouse_id,'0')
     return Int(map[map[:, "brain#"] .== id, :][:, "drug#"][1])
@@ -88,14 +88,14 @@ function load_moseq_data()
     moseq_df = DataFrame(read_parquet(moseq_path))
     syll_df = DataFrame(read_parquet(syll_path))
 
+    moseq_df = process_moseq_dataframe(moseq_df)
+
     return moseq_df, syll_df
 end
 
 function load_atlas()
     return load(PATH_ATLAS)
 end
-
-
 
 # ===
 # PREPROCESSING
@@ -121,7 +121,30 @@ function get_atlas(resolution=10)
     return full_atlas[1:resolution:end, 1:resolution:end, 1:resolution:end]
 end
 
-function process_moseq_data(syll_df)
+function process_moseq_dataframe(moseq_df)
+    # Do translation
+    map = read_translator()
+    mouse_names = unique(moseq_df.SubjectName)
+    session_names = unique(moseq_df.SessionName)
+
+    # Process the syllable summary dataframe
+    moseq_df[!,"name"] .= ""
+
+    for m in 1:length(mouse_names)
+        name = "mouse"*string(m)
+        for session in session_names
+            #extract only the info for this mouse
+            mouse_ID,_ = translate_brains(map, session, name)
+            mouse_ID = lstrip(mouse_ID,'0') #remove leading zeros
+
+            indices = (moseq_df.SessionName .== session) .& (moseq_df.SubjectName .== name)
+            moseq_df[indices, "name"] .= mouse_ID
+        end
+    end
+    return moseq_df
+end
+
+function get_syllable_summary(syll_df)
     # Do translation
     map = read_translator()
     mouse_names = unique(syll_df.SubjectName)

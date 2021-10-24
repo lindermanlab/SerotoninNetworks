@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.15.1
+# v0.16.1
 
 using Markdown
 using InteractiveUtils
@@ -28,9 +28,9 @@ md"""
 
 $$Y \sim \text{Pois}(\exp[{X^TBC}])$$
 
--Let $B \in \mathbb{R}^{N\times K}$ be a sparse matrix representing the correspondence between each of the behavioural covariates and reduced-rank factors. We draw $B$ from a spike-and-slab prior that is essentially a mixture of a Gamma (the "slab") and a delta-dirac ("spike") centered at zero: $B_{ij}^B\sim \theta_{ij} \cdot \text{Gamma}(\alpha,\beta) + (1-\theta_{ij}^B) \cdot \delta(b_{ij})$. Here, $\theta_{ij}^B$ represents the parameterization of the Bernouilli prior on the spike-and-slab formulation for $B$
+* Let $B \in \mathbb{R}^{N\times K}$ be a sparse matrix representing the correspondence between each of the behavioural covariates and reduced-rank factors. We draw $B$ from a spike-and-slab prior that is essentially a mixture of a Gamma (the "slab") and a delta-dirac ("spike") centered at zero: $B_{ij}^B\sim \theta_{ij} \cdot \text{Gamma}(\alpha,\beta) + (1-\theta_{ij}^B) \cdot \delta(b_{ij})$. Here, $\theta_{ij}^B$ represents the parameterization of the Bernouilli prior on the spike-and-slab formulation for $B$
 
--Let $C \in \mathbb{R}^{K\times V}$ be a sparse matrix mapping each of the reduced-rank factors back to voxel space. $C$ is also drawn from a spike-and-slab prior: $C_{ij}\sim \theta_{ij}^C \cdot \text{Gamma}(\mu,\nu) + (1-\theta_{ij}^C) \cdot \delta(c_{ij})$. Here, as above, $\theta_{ij}^C$ represents the parameterization of the Bernouilli prior on the spike-and-slab formulation for $C$
+* Let $C \in \mathbb{R}^{K\times V}$ be a sparse matrix mapping each of the reduced-rank factors back to voxel space. $C$ is also drawn from a spike-and-slab prior: $C_{ij}\sim \theta_{ij}^C \cdot \text{Gamma}(\mu,\nu) + (1-\theta_{ij}^C) \cdot \delta(c_{ij})$. Here, as above, $\theta_{ij}^C$ represents the parameterization of the Bernouilli prior on the spike-and-slab formulation for $C$
 
 """
 

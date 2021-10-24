@@ -7,3 +7,6 @@ using Distributions
 
 include("voxel.jl")
 include("utils.jl")
+#include("MouseStruct.jl")
+
+#export MouseStruct

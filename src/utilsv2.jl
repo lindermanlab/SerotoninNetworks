@@ -15,6 +15,7 @@ END_OFFSET = 27000
 using Parquet
 using DataFrames
 using CSV
+using HDF5
 
 function translate_brains(map, session, subject)
     row = (map.DATE .== session) .& (map[:,"mouse#"] .== subject)
@@ -86,6 +87,17 @@ end
 """
     load_cfos_data(brain_id::String)
 """
+
+function load_behaviour()
+    fname = joinpath(PATH_MOSEQ, "twarhmm_results.h5")
+	fid = h5open(fname, "r")
+	vals = Dict()
+	for key in keys(fid)
+		vals[key] = read(fid[key])
+	end
+	close(fid)
+	return vals
+end
 
 function load_timestamp_data()
     path = joinpath(PATH_TIMESTAMPS, "frameStamps.csv")

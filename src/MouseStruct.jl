@@ -5,13 +5,13 @@ include("utilsv2.jl")
 mutable struct Mouse
     ## Labels etc.
     ID # UNIQUE!
-    date # NOT UNIQUE!
-    name # NOT UNIQUE!
+    # date # NOT UNIQUE!
+    # name # NOT UNIQUE!
     
     ## Behaviour data
-    moseq
+    # moseq
     syllables
-    syllable_summary
+    # syllable_summary
 
     ## Drug data
     drug
@@ -51,23 +51,46 @@ function extract_syllables(m_moseq_df)
     return m_moseq_df[!,"labels (usage sort)"]
 end
 
+# function process_mice(MICE_IDS::Array{String,1})
+#     mice_IDs = parse.(Int64,MICE_IDS)
+	
+# 	moseq_df, syll_df = load_moseq_data()
+# 	mouse_map = make_mouse_map(moseq_df)
+#     timestamps = load_timestamp_data()
+	
+# 	function MakeMouse(m::Int)
+#         name, date = mouse_map[string(m)]
+#         # Filter moseq_df and syll_df to include only the mice we want
+#         try
+# 			m_moseq_df = moseq_df[(moseq_df.SessionName .== date) .& (moseq_df.SubjectName .== name), :]
+# 			m_syll_df = syll_df[(syll_df.SessionName .== date) .& (syll_df.SubjectName .== name), :]
+#             syllables = extract_syllables(m_moseq_df)
+# 			drug = get_drug_condition(string(m))
+
+# 			return Mouse(m,date,name,m_moseq_df,syllables,m_syll_df,drug,timestamps[1,m],
+# 			timestamps[2,m],timestamps[3,m],timestamps[4,m])
+#         catch
+#             println("Mouse ",m, " does not exist")
+#         end  
+    
+#     end
+    
+#     #we process each of the mice
+#     MakeMouse.(mice_IDs)
+# end
+
 function process_mice(MICE_IDS::Array{String,1})
     mice_IDs = parse.(Int64,MICE_IDS)
-	
-	moseq_df, syll_df = load_moseq_data()
-	mouse_map = make_mouse_map(moseq_df)
     timestamps = load_timestamp_data()
+    syllables = load_behaviour()
 	
 	function MakeMouse(m::Int)
-        name, date = mouse_map[string(m)]
-        # Filter moseq_df and syll_df to include only the mice we want
+        # Filter to include only the mice we want
         try
-			m_moseq_df = moseq_df[(moseq_df.SessionName .== date) .& (moseq_df.SubjectName .== name), :]
-			m_syll_df = syll_df[(syll_df.SessionName .== date) .& (syll_df.SubjectName .== name), :]
-            syllables = extract_syllables(m_moseq_df)
+            m_syllables = syllables[string(m)]
 			drug = get_drug_condition(string(m))
 
-			return Mouse(m,date,name,m_moseq_df,syllables,m_syll_df,drug,timestamps[1,m],
+			return Mouse(m,m_syllables,drug,timestamps[1,m],
 			timestamps[2,m],timestamps[3,m],timestamps[4,m])
         catch
             println("Mouse ",m, " does not exist")

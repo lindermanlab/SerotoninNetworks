@@ -4,10 +4,22 @@
 using Markdown
 using InteractiveUtils
 
+# This Pluto notebook uses @bind for interactivity. When running this notebook outside of Pluto, the following 'mock version' of @bind gives bound variables a default value (instead of an error).
+macro bind(def, element)
+    quote
+        local el = $(esc(element))
+        global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : missing
+        el
+    end
+end
+
 # ╔═╡ ab4bc97c-04e9-11ec-2d4c-ed0004bd628e
 begin
 	import Pkg; Pkg.activate("..")
 end
+
+# ╔═╡ 9029a3a9-0b87-49b4-af42-088f9d27d44f
+using PlutoUI
 
 # ╔═╡ af7baa3d-8df7-4bd2-b43e-6245e71b7874
 using Plots
@@ -116,6 +128,12 @@ md"""
 # ╔═╡ 25cd3128-3f81-4aec-979d-fe5981b5ffe1
 λ = 1e-2
 
+# ╔═╡ eb60e7c4-c9f2-4ce2-870e-85f5b990fa63
+@bind z Slider(1:voxel_dims[3])
+
+# ╔═╡ 75af6692-baa5-43b0-87d3-cdefffe7460f
+"z = $z"
+
 # ╔═╡ aaadcbdd-c8d2-4a5b-9963-8596a0c4ca30
 md"""
 ## Model Specification
@@ -188,9 +206,21 @@ end;
 let
 	subplts = []
 	for k in 1:K
-		push!(subplts, bar(H_lr[k, :], group=drugs, c=drugs))
+		push!(subplts, plot(H_lr[k, :], c=drugs, title="component $k", legend=false, lw=4))
 	end
-	plot(subplts..., layout=(K, 1))
+	plot!(subplts[end], xlabel="mouse")
+	plot(subplts..., layout=(K, 1), size=(600, 600))
+end
+
+# ╔═╡ 99158a6d-e472-47be-b09f-1dcca6afcd2b
+let
+	subplts = []
+	for k in 1:K
+		plt = heatmap(reshape(W_lr[k, :], voxel_dims...)[:, :, z]', colorbar=false, yticks=nothing, xticks=nothing, title="k = $k")
+		push!(subplts, plt)
+	end
+	
+	plot(subplts...,)
 end
 
 # ╔═╡ e4f9bf6c-2a8d-4b49-b300-bd46fff49c51
@@ -224,6 +254,17 @@ begin
 	end
 end
 
+# ╔═╡ da3bb49f-0d01-48cb-82d0-cf6dda5c70fa
+let
+	subplts = []
+	for k in 1:K
+		plt = heatmap(reshape(W[:, k], voxel_dims...)[:, :, z]', colorbar=false, yticks=nothing, xticks=nothing, title="k = $k")
+		push!(subplts, plt)
+	end
+	
+	plot(subplts...,)
+end
+
 # ╔═╡ 2b0c42aa-5d12-4f09-bd26-d98fa1d068bd
 "Relative abs deviation: $(norm(C - exp.(W*H*X), 1) / norm(C, 1))"
 
@@ -234,10 +275,53 @@ plot(loss_hist, lw=4, size=(600, 200))
 #plot(grad_hist, lw=4, yscale=:log10, size=(600, 200))
 
 # ╔═╡ 2fa3d4ed-0c2d-4a29-a164-1f78b85f0d65
-plot(((H*X) ./ maximum(H*X, dims=2)[:, 1])', lw=4)
+let
+	subplts = []
+	for k in 1:K
+		push!(subplts, plot((H*X)[k, :], c=drugs, title="component $k", legend=false, yticks=nothing, lw=4))
+	end
+	plot!(subplts[end], xlabel="mouse")
+	plot(subplts..., layout=(K, 1), size=(600, 600))
+end
+
+# ╔═╡ 130bf3b4-2ccd-42dc-8209-1dddf64cc2bd
+md"""
+#### TODO
+
+- [ ] Data explained vs K
+- [ ] C-fos heatmaps of components themselves
+"""
+
+# ╔═╡ dce88331-eb04-42cc-b57f-31999423ef7b
+md"""
+## Variance explained
+"""
+
+# ╔═╡ 379e5406-1d65-4764-94d5-8c72e1032f0b
+function get_glrm_loss(k)
+	loss = 0
+	for seed in 1:5
+		Random.seed!(seed)
+		glrm = GLRM(C, L1Loss(), NonNegOneReg(λW), NonNegOneReg(λH), k)
+		w, h, hist = fit!(glrm)
+		loss += norm(w'h - C, 1) / norm(C, 1)
+	end
+	
+	return loss / 5
+end
+
+# ╔═╡ d6b06291-df79-43e0-9d83-e4de33b1e78e
+K_range = 1:10
+
+# ╔═╡ 7c731804-cd36-4d12-8708-e6aeb4a41e56
+glrm_losses = get_glrm_loss.(K_range)
+
+# ╔═╡ ab28e7fe-7f60-4e4a-9b7a-42f1ee146912
+plot(glrm_losses, lw=4, xlabel="number of components", ylabel="relative error")
 
 # ╔═╡ Cell order:
 # ╠═ab4bc97c-04e9-11ec-2d4c-ed0004bd628e
+# ╠═9029a3a9-0b87-49b4-af42-088f9d27d44f
 # ╠═af7baa3d-8df7-4bd2-b43e-6245e71b7874
 # ╠═59693d10-0a3e-4a9b-9c8f-0ea93e76f7dc
 # ╠═2c3881cd-6b08-427b-b0ae-944b008fedfa
@@ -263,6 +347,10 @@ plot(((H*X) ./ maximum(H*X, dims=2)[:, 1])', lw=4)
 # ╠═ec681cbd-08bd-42da-b8f4-1c1849261979
 # ╠═0f4c12a4-ec90-4335-9eac-67ca3a7e51e4
 # ╠═f3e06bc4-853d-4195-97bf-5aa9480fdd18
+# ╟─99158a6d-e472-47be-b09f-1dcca6afcd2b
+# ╟─eb60e7c4-c9f2-4ce2-870e-85f5b990fa63
+# ╟─75af6692-baa5-43b0-87d3-cdefffe7460f
+# ╠═da3bb49f-0d01-48cb-82d0-cf6dda5c70fa
 # ╟─aaadcbdd-c8d2-4a5b-9963-8596a0c4ca30
 # ╟─b44a0622-58aa-4335-a737-4565a817d765
 # ╠═82fbb951-6972-4b78-8874-2095888f05e9
@@ -277,3 +365,9 @@ plot(((H*X) ./ maximum(H*X, dims=2)[:, 1])', lw=4)
 # ╠═5e18c63d-18c3-4633-a1c0-cf7962f6b31b
 # ╠═e3a7efcb-a117-4cef-a6c5-0d0bb8cef4de
 # ╠═2fa3d4ed-0c2d-4a29-a164-1f78b85f0d65
+# ╠═130bf3b4-2ccd-42dc-8209-1dddf64cc2bd
+# ╟─dce88331-eb04-42cc-b57f-31999423ef7b
+# ╟─379e5406-1d65-4764-94d5-8c72e1032f0b
+# ╠═d6b06291-df79-43e0-9d83-e4de33b1e78e
+# ╠═7c731804-cd36-4d12-8708-e6aeb4a41e56
+# ╠═ab28e7fe-7f60-4e4a-9b7a-42f1ee146912

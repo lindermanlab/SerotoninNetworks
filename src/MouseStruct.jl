@@ -4,23 +4,23 @@ include("utilsv2.jl")
 
 mutable struct Mouse
     ## Labels etc.
-    Int::ID # UNIQUE!
+    ID::Int # UNIQUE!
     # date # NOT UNIQUE!
     # name # NOT UNIQUE!
     
     ## Behaviour data
     # moseq
-    syllables
+    syllables::Vector{Int64}
     # syllable_summary
 
     ## Drug data
-    drug
+    drug::Int
 
     ## Epoch data
-    start_frame
-    light_on_frame
-    light_off_frame
-    end_frame
+    start_frame::Int
+    light_on_frame::Int
+    light_off_frame::Int
+    end_frame::Int
 end
 
 function drug(m::Mouse)

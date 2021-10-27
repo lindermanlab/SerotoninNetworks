@@ -4,7 +4,7 @@ include("utilsv2.jl")
 
 mutable struct Mouse
     ## Labels etc.
-    ID # UNIQUE!
+    Int::ID # UNIQUE!
     # date # NOT UNIQUE!
     # name # NOT UNIQUE!
     
@@ -32,7 +32,7 @@ function ID(m::Mouse)
 end
 
 function syllables(m::Mouse)
-    return syllables.ID
+    return m.syllables
 end
 
 

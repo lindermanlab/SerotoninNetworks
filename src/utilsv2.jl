@@ -16,6 +16,7 @@ using Parquet
 using DataFrames
 using CSV
 using HDF5
+using Statistics
 
 function translate_brains(map, session, subject)
     row = (map.DATE .== session) .& (map[:,"mouse#"] .== subject)
@@ -88,7 +89,7 @@ end
     load_cfos_data(brain_id::String)
 """
 
-function load_behaviour()
+function load_syllables()
     fname = joinpath(PATH_MOSEQ, "twarhmm_results.h5")
 	fid = h5open(fname, "r")
 	vals = Dict()
@@ -97,6 +98,48 @@ function load_behaviour()
 	end
 	close(fid)
 	return vals
+end
+
+function recenter(position_x, position_y)
+	all_x = vcat([position_x[key] for key in keys(position_x)]...)
+	all_y = vcat([position_y[key] for key in keys(position_y)]...)
+	
+    # Summary statistics for computing shape of box 
+    x̄ = mean(all_x)
+	ȳ = mean(all_y)
+	xmax = maximum(all_x)
+	ymax = maximum(all_y)
+	xmin = minimum(all_x)
+	ymin = minimum(all_y)
+	
+    # Get maximum and minimum
+	rx = (xmin-xmax)/2
+	ry = (ymin-ymax)/2
+	r = maximum([rx,ry])
+	
+	for key in keys(position_x)
+		position_x[key] .-= x̄ #recenter
+		position_y[key] .-= ȳ #recenter
+	end
+	return position_x, position_y, r
+end
+
+function load_scalars()
+    PATH_DATA = "../data"
+	PATH_MOSEQ = joinpath(PATH_DATA, "behaviour/")
+	fname = joinpath(PATH_MOSEQ, "mouse_scalars.h5")
+	fid = h5open(fname, "r")
+	position_x = Dict()
+	position_y = Dict()
+	velocity = Dict()
+	for key in keys(fid)
+		position_x[key]= filter(!isnan, read(fid[key]["centroid_x_mm"]))
+		position_y[key]= filter(!isnan, read(fid[key]["centroid_y_mm"]))
+		velocity[key]= filter(!isnan, read(fid[key]["velocity_2d_mm"]))
+	end
+	close(fid)
+    position_x, position_y, r = recenter(position_x, position_y)
+    return position_x, position_y, r, velocity
 end
 
 function load_timestamp_data()

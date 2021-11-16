@@ -1,8 +1,17 @@
 ### A Pluto.jl notebook ###
-# v0.16.1
+# v0.16.4
 
 using Markdown
 using InteractiveUtils
+
+# This Pluto notebook uses @bind for interactivity. When running this notebook outside of Pluto, the following 'mock version' of @bind gives bound variables a default value (instead of an error).
+macro bind(def, element)
+    quote
+        local el = $(esc(element))
+        global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : missing
+        el
+    end
+end
 
 # ╔═╡ ed5d6df8-088f-11ec-1700-2dd0ceac6c0f
 begin
@@ -22,6 +31,9 @@ begin
 	using StatsBase: fit
 end
 
+# ╔═╡ c1f25eb5-534f-472a-907d-0597ff37cadd
+using PlutoUI
+
 # ╔═╡ c64f3de3-8974-4e93-b0b6-0fdd9df2507d
 function ingredients(path::String)
 	# this is from the Julia source code (evalfile in base/loading.jl)
@@ -40,31 +52,43 @@ end
 # ╔═╡ 8b0c1bbd-7254-422a-ac8c-2ec163b180c4
 sn = ingredients("../src/SerotoninNetworks.jl")
 
-# ╔═╡ bfa2045d-6f87-45c9-8b40-b6df62d0c896
-theme(:default, label=nothing, palette=:Paired_12)
+# ╔═╡ 4edb0579-4238-4353-a3e8-85758e297363
+ms = ingredients("../src/MouseStruct.jl").MouseStruct
 
-# ╔═╡ ddaebf76-d087-4eb3-9591-ef24318b0c28
-SALINE = 10
+# ╔═╡ bfa2045d-6f87-45c9-8b40-b6df62d0c896
+theme(:default, label=nothing, palette=:Paired_12, titlefont=(:Times, 10))
 
 # ╔═╡ 05c29811-4c31-46dc-8b8d-385df6eaf627
 md"""
 ## Load data
 """
 
+# ╔═╡ 88ae7da4-1275-48a6-a4e8-68878a3ce9f5
+DRUG_LABELS = collect(1:10)
+
+# ╔═╡ 996320ce-7539-443e-9fe9-788e745384e0
+NUM_MOSEQ_STATES = 50
+
+# ╔═╡ ddaebf76-d087-4eb3-9591-ef24318b0c28
+SALINE = 10
+
+# ╔═╡ 71c641f7-6771-424e-8303-8c25499a692c
+MICE_IDS_FULL = deleteat!(string.(1:190), 126)
+
+# ╔═╡ 3efd005b-ee73-4158-8a0e-6d969769649c
+mice = ms.process_mice(MICE_IDS_FULL);
+
+# ╔═╡ 8279e49d-c508-4e7f-b9dd-7bbf38c20106
+_state_counts = map(m -> fit(Histogram, m.syllables, 1:NUM_MOSEQ_STATES).weights, mice)
+
+# ╔═╡ 07251544-ed8a-412a-a289-d4e125b51915
+moseq_distr = map(m -> m / sum(m), _state_counts)
+
 # ╔═╡ 6b1d102b-2ba5-4666-81b8-68cf7a147515
-drug_labels = sn.get_drug_condition.(sn.MICE_IDS)
+drug_labels = sn.get_drug_condition.(MICE_IDS_FULL)
 
-# ╔═╡ 430c72f6-9deb-48b2-900c-051c1e9d2f9c
-moseq_df, syllable_df = sn.load_moseq_data();
-
-# ╔═╡ 723eeff2-ed49-4c22-a2ae-f480a8665e31
-syllable_df
-
-# ╔═╡ b1733b4e-0aec-421f-b9ee-a86f7d899113
-syllable_summary = sn.get_syllable_summary(syllable_df);
-
-# ╔═╡ 292c46eb-4224-4bc1-8e7e-57207c52a0f3
-num_moseq_states = length(syllable_summary["1"])
+# ╔═╡ bd99d9fa-7b28-4c68-a62d-e9d58e5c7a51
+X = hcat(moseq_distr...)
 
 # ╔═╡ cd156e48-b2a5-469c-9ef4-d6b05145e3d4
 md"""
@@ -94,13 +118,13 @@ Each column of $X$ sums to 1, i.e. is a distribution across MoSeq states.
 """
 
 # ╔═╡ 1368b97f-08a4-4216-be05-ce8bce58b9f7
-function NMF_decomposition(X, K, λ)
-	Random.seed!(300821)
+function NMF_decomposition(X, K, λ; seed=nothing)
+	(seed !== nothing) && Random.seed!(seed)
 	
 	# Fit the GLM many times
 	glrm_results = []
 	for trials in 1:100
-		_glrm = GLRM(X, L1Loss(), NonNegConstraint(), NonNegOneReg(λ), K)
+		_glrm = GLRM(X, L1Loss(), NonNegOneReg(λ), NonNegOneReg(λ), K)
 		_W, _H, _model_history = fit!(_glrm)
 		
 		push!(glrm_results, (_glrm, _W, _H, _model_history))
@@ -111,47 +135,61 @@ function NMF_decomposition(X, K, λ)
 	W = W'
 	cluster_labels = vec([c_idx[1] for c_idx in argmax(H,dims=1)])
 	
-	return W,H,cluster_labels
+	return W, H, cluster_labels
 end;
+
+# ╔═╡ 8d69c8d3-0df2-4b35-9e3b-0c3fc1b74741
+K = 16
 
 # ╔═╡ b6c67b13-e49a-4402-9488-25342bfe5cab
-function fit_NMF(X,K=2)
-	B, M = size(X)
-	λ = 0.001 * (B*M) / (K*M)
+W, H, cluster_labels = let
 	
-	#fit
-	W,H,cluster_labels = NMF_decomposition(X, K, λ)
-end
-
-# ╔═╡ f111effc-f53e-42cd-8deb-62deaed11051
-begin
-	#make design matrix
-	X = zeros(maximum(syllable_df.syllable) + 1, length(sn.MICE_IDS))
-	for (m, ID) in enumerate(sn.MICE_IDS)
-		X[:, m] = syllable_summary[lstrip(ID,'0')];
-	end
-		
-	#fit
-	K=2
-	W,H,cluster_labels = fit_NMF(X,K)
+	B, M = size(X)
+	λ = 0  # 1e-4 * (B*M) / (K*M)
+	
+	NMF_decomposition(X, K, λ, seed=12345)
 end;
 
+# ╔═╡ 506de164-2043-46cb-8ec6-6b974b132b4e
+"Relative Error: $(norm(W*H - X, 1) / norm(X, 1))"
+
 # ╔═╡ 3f3dcb5c-e621-4618-9bd1-06410cf622f3
-function scatter_plot_NMF(H, labels, title)
-	scatter(H[1, :], H[2, :], c=labels, 
+function scatter_plot_NMF(H, d1, d2, labels, title)
+	scatter(H[d1, :], H[d2, :], c=labels, 
 		group=labels, legend=unique(labels)')
-	plot!(xticks=nothing, yticks=nothing, size=(300, 300))
+	plot!(xticks=nothing, yticks=nothing, size=(300, 300), legend=:topright)
 	title!(title)
 end
 
 # ╔═╡ 829d859f-61d2-41a8-84e4-57154507be64
-scatter_plot_NMF(H, drug_labels, "Mice labelled by drug condition")
-
-# ╔═╡ 506de164-2043-46cb-8ec6-6b974b132b4e
-"Relative Error: $(norm(W*H - X) / norm(X))"
+#scatter_plot_NMF(H, 1, 2, drug_labels, "Mice labelled by drug condition")
 
 # ╔═╡ 6b666483-7e33-46f2-a4c9-e0e1eefd2d8b
-scatter_plot_NMF(H, cluster_labels, "Mice labelled by inferred cluster")
+#scatter_plot_NMF(H, 1, 2, cluster_labels, "Mice labelled by inferred cluster")
+
+# ╔═╡ ad365c77-259b-4a2a-9ef6-5819c2eae6af
+plot(W ./ sum(W, dims=1), lw=2)
+
+# ╔═╡ e8961bc4-7f06-4130-a172-938377e3812b
+@bind d_factor_plot Slider(1:10)
+
+# ╔═╡ e8090d81-d9a0-4d78-9ef6-70aa4e8212a9
+d_factor_plot
+
+# ╔═╡ cde9eb0b-774e-4465-9d60-145651738ba3
+let
+	d = d_factor_plot
+	
+	α = mean(H, dims=2)[:, 1]
+	ρ = sortperm(α, rev=true)
+	
+	plot()
+	for i in 1:length(drug_labels)
+		c = (drug_labels[i] == d) ? :Red : :Gray
+		plot!(H[ρ, i], c=c, lw=3, alpha=0.6)
+	end
+	plot!()
+end
 
 # ╔═╡ 6c21e7eb-fa90-4a01-beab-c0b76e6d8b64
 function violin_plot(H,K,drug_labels)
@@ -163,20 +201,24 @@ function violin_plot(H,K,drug_labels)
 	for k in 1:K	
 		_x = drug_labels
 		_y = H[k, :]
+		_y = _y / mean(_y[drug_labels .== SALINE])
 		
 		pk = violin(_x, _y)
-		boxplot!(_x, _y, alpha=0.75)
-		dotplot!(_x, _y, c=:Black)	
-		plot!(xlabel="drug group", title="factor $k")
+		boxplot!(_x, _y, alpha=0.5, c=:Orange)
+		dotplot!(_x, _y, c=:Black, ms=3)	
+		plot!(title="factor $k", ylim=(-0.1, quantile(_y, 0.90)))
 		
 		push!(_subplts, pk)
 	end
 		
-	plot(_subplts..., layout=(1, K))
+	plot(_subplts..., layout=(8, 2), size=(600, 1500), 
+		titlefont=(:Times, 24),
+		guidefont=(:Times, 18),
+	)
 end
 
 # ╔═╡ bd2fc957-4fe7-4c7c-b13b-fbd2bcdadf02
-violin_plot(H,K,drug_labels)
+violin_plot(H, K, drug_labels)
 
 # ╔═╡ c64eee1b-f639-43fc-809e-13bc7c980821
 reverse(sortperm(W[:,1])) #factor 1 uses mostly states 1,2, and 19
@@ -260,8 +302,26 @@ md"""
 # ╔═╡ 058a80eb-cfa8-4d98-b450-6b14f566259c
 B, M = size(X)
 
-# ╔═╡ a464b032-0877-4561-94f5-12baa470f985
-M
+# ╔═╡ 0aa0b86d-d0c4-475a-b6b3-3462e5b30951
+syll_usage = [mean(X[:, (drug_labels .== d)], dims=2)[:, 1] for d in DRUG_LABELS];
+
+# ╔═╡ d1335413-21e5-451e-b3c6-f775604bdd32
+comp_usage = [W[:, k] / sum(W[:, k]) for k in 1:K];
+
+# ╔═╡ f7305057-4518-42e2-8870-b06c21e14f2e
+match(x, ests) = sortperm([norm(x - x̂, 1) for x̂ in ests])
+
+# ╔═╡ 3963d9f1-3501-47c4-9330-2b8ca54546c1
+closest_factors = [match(syll_usage[d], comp_usage) for d in DRUG_LABELS]
+
+# ╔═╡ 2184a707-ab01-4b5a-8869-cd4bbbe98c81
+first.(closest_factors)
+
+# ╔═╡ cc544f3e-2052-442f-9940-f40f0dbbea28
+@bind highlighted_drug Slider(1:10)
+
+# ╔═╡ 50ee55c0-0528-40e5-b5e9-d45a7448061f
+@bind num_factors_to_show Slider(0:5)
 
 # ╔═╡ 09b733c5-59c9-4970-a2e5-1421d347aefe
 let
@@ -272,23 +332,38 @@ let
 	
 	
 	plot()
-	for m in 1:M
-		plot!(1:B, X[:, m] ./ normalization, color=drug_labels[m], lw=1.5, alpha=0.25)
+	
+	for k in closest_factors[highlighted_drug][1:num_factors_to_show]
+		comp_usage = W[:, k] / sum(W[:, k])
+		bar!(
+			comp_usage ./ normalization, 
+			lw=1,
+			alpha=0.5,
+			label="$k",
+			c=k,
+		)
 	end
 	
-	for d in unique(drug_labels)
+	for m in 1:M
+		if drug_labels[m] == highlighted_drug
+			plot!(1:B, X[:, m] ./ normalization, color=:Gray, lw=1.5, alpha=0.25)
+		end
+	end
+	
+	for d in [highlighted_drug] #unique(drug_labels)
 		mice_d = (drug_labels .== d)
 		syll_usage = mean(X[:, mice_d], dims=2)
-		plot!(1:B, syll_usage ./ normalization, lw=3, color=d, label="drug  $d")
+		plot!(1:B, syll_usage ./ normalization, lw=3, color=:Black, label=nothing)
 	end
 	
-	for k in 1:K
-		comp_usage = W[:, k] / sum(W[:, k])
-		plot!(comp_usage ./ normalization, lw=3, ls=:dot, label="component $k")
-	end
-	
-	plot!(xlabel="moseq syllable", ylabel="% time (normalized)")
-	plot!(bottom_margin=10Plots.pt, size=(600, 250))
+	plot!(
+		xlabel="moseq syllable", ylabel="% time (normalized)",
+		title="Drug $highlighted_drug",
+		legend=:outertopright,
+		bottom_margin=10Plots.pt, 
+		size=(850, 250), 
+		ylim=(-0.02, 5)
+	)
 end
 
 # ╔═╡ a87095a8-cef3-4be7-83f4-9c36478b339b
@@ -538,25 +613,33 @@ md"""
 # ╠═c64f3de3-8974-4e93-b0b6-0fdd9df2507d
 # ╠═ed5d6df8-088f-11ec-1700-2dd0ceac6c0f
 # ╠═8b0c1bbd-7254-422a-ac8c-2ec163b180c4
+# ╠═4edb0579-4238-4353-a3e8-85758e297363
 # ╠═bfa2045d-6f87-45c9-8b40-b6df62d0c896
-# ╠═ddaebf76-d087-4eb3-9591-ef24318b0c28
 # ╟─05c29811-4c31-46dc-8b8d-385df6eaf627
+# ╠═88ae7da4-1275-48a6-a4e8-68878a3ce9f5
+# ╠═996320ce-7539-443e-9fe9-788e745384e0
+# ╠═ddaebf76-d087-4eb3-9591-ef24318b0c28
+# ╠═71c641f7-6771-424e-8303-8c25499a692c
+# ╠═3efd005b-ee73-4158-8a0e-6d969769649c
+# ╠═8279e49d-c508-4e7f-b9dd-7bbf38c20106
+# ╠═07251544-ed8a-412a-a289-d4e125b51915
 # ╠═6b1d102b-2ba5-4666-81b8-68cf7a147515
-# ╠═430c72f6-9deb-48b2-900c-051c1e9d2f9c
-# ╠═723eeff2-ed49-4c22-a2ae-f480a8665e31
-# ╠═b1733b4e-0aec-421f-b9ee-a86f7d899113
-# ╠═292c46eb-4224-4bc1-8e7e-57207c52a0f3
+# ╠═bd99d9fa-7b28-4c68-a62d-e9d58e5c7a51
 # ╟─cd156e48-b2a5-469c-9ef4-d6b05145e3d4
 # ╟─35587187-0646-4d83-a90c-f803cef24bd7
 # ╠═1368b97f-08a4-4216-be05-ce8bce58b9f7
-# ╠═b6c67b13-e49a-4402-9488-25342bfe5cab
-# ╠═f111effc-f53e-42cd-8deb-62deaed11051
-# ╠═3f3dcb5c-e621-4618-9bd1-06410cf622f3
-# ╠═829d859f-61d2-41a8-84e4-57154507be64
+# ╠═8d69c8d3-0df2-4b35-9e3b-0c3fc1b74741
 # ╟─506de164-2043-46cb-8ec6-6b974b132b4e
+# ╠═b6c67b13-e49a-4402-9488-25342bfe5cab
+# ╟─3f3dcb5c-e621-4618-9bd1-06410cf622f3
+# ╠═829d859f-61d2-41a8-84e4-57154507be64
 # ╠═6b666483-7e33-46f2-a4c9-e0e1eefd2d8b
-# ╠═6c21e7eb-fa90-4a01-beab-c0b76e6d8b64
-# ╠═bd2fc957-4fe7-4c7c-b13b-fbd2bcdadf02
+# ╠═ad365c77-259b-4a2a-9ef6-5819c2eae6af
+# ╟─e8961bc4-7f06-4130-a172-938377e3812b
+# ╟─e8090d81-d9a0-4d78-9ef6-70aa4e8212a9
+# ╠═cde9eb0b-774e-4465-9d60-145651738ba3
+# ╟─6c21e7eb-fa90-4a01-beab-c0b76e6d8b64
+# ╟─bd2fc957-4fe7-4c7c-b13b-fbd2bcdadf02
 # ╠═c64eee1b-f639-43fc-809e-13bc7c980821
 # ╠═2557d534-f710-4106-b2e4-a13f1efd1fbf
 # ╟─089b9b03-6a85-4313-ad6f-1dfd8a345684
@@ -570,13 +653,18 @@ md"""
 # ╠═1fce03b6-5436-49b9-b44e-a5584c86f7cf
 # ╠═31f91ba6-3f68-4d79-aba6-d0ed00dbf2ef
 # ╠═53b762ad-bd46-4c25-b1f9-d3a93b0a444a
-# ╟─6b666483-7e33-46f2-a4c9-e0e1eefd2d8b
-# ╟─277b4f19-3928-4ec2-8b28-8d481f6e2bcc
 # ╠═e5bc2eec-62b9-4c92-848b-535b5411ce51
 # ╟─80f2e025-f204-403c-a52f-afa1f471598a
 # ╠═058a80eb-cfa8-4d98-b450-6b14f566259c
-# ╠═a464b032-0877-4561-94f5-12baa470f985
-# ╠═09b733c5-59c9-4970-a2e5-1421d347aefe
+# ╠═c1f25eb5-534f-472a-907d-0597ff37cadd
+# ╠═0aa0b86d-d0c4-475a-b6b3-3462e5b30951
+# ╠═d1335413-21e5-451e-b3c6-f775604bdd32
+# ╠═f7305057-4518-42e2-8870-b06c21e14f2e
+# ╠═3963d9f1-3501-47c4-9330-2b8ca54546c1
+# ╠═2184a707-ab01-4b5a-8869-cd4bbbe98c81
+# ╟─cc544f3e-2052-442f-9940-f40f0dbbea28
+# ╟─50ee55c0-0528-40e5-b5e9-d45a7448061f
+# ╟─09b733c5-59c9-4970-a2e5-1421d347aefe
 # ╠═a87095a8-cef3-4be7-83f4-9c36478b339b
 # ╠═7a9320d4-a6a4-4c59-a34f-198d69c2c181
 # ╠═2af7c8c9-4883-4e58-bf29-9c33a4025d09

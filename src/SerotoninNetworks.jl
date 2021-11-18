@@ -26,7 +26,7 @@ export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribu
 # ===
 include("files.jl")
 include("mouse.jl")
-
+include("utils.jl")
 
 end
 

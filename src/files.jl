@@ -3,9 +3,11 @@ DIR_DATA = joinpath(@__DIR__, "../data/")
 PATH_TIMESTAMP = joinpath(DIR_DATA, "timestamps.csv")
 PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
 PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
+PATH_CFOS = joinpath(DIR_DATA, "/raw")
 
 START_OFFSET = 54000
 STOP_OFFSET = 27000
+CFOS_DIMS = (1770, 1890, 1600)
 
 
 """
@@ -59,4 +61,23 @@ function load_drug_data()
     )
 
     return translator[:, "drug#"]
+end
+
+"""
+    load_cfos_data()
+
+Returns a tuple (x,y,z) corresponding to the x, y, and z coordinates of the cfos points.
+"""
+
+function load_cfos_data(brain_id::String)
+    # Load dataframe
+    path = joinpath(PATH_CFOS, brain_id * "-pts.csv")
+    cfos = DataFrame(CSV.File(path, header=0))
+    cfos = cfos[:, 1]
+
+    # Convert to cartesian coordinates
+    cartesian_coords = CartesianIndices(CFOS_DIMS)[cfos]
+    x, y, z = Tuple([c[i] for c in cartesian_coords] for i in 1:3)
+
+    return x, y, z
 end

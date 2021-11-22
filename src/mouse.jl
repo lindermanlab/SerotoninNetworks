@@ -76,6 +76,7 @@ function make_mice(ids)
     timestamp_data = load_timestamp_data()
     syllable_data = load_syllable_data()
     drug_data = load_drug_data()
+    #cfos_data = load_cfos_data()
 
     return map(i -> Mouse(i, timestamp_data, syllable_data, drug_data), ids) 
 end

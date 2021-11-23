@@ -76,7 +76,7 @@ _normalized_bincount(x, K) = _bincount(x, K) / length(x)
 
 make_mice(id::Int) = first(make_mice([id]))
 
-function make_mice(ids)
+function make_mice(ids::Vector{Int})
     timestamp_data = load_timestamp_data()
     syllable_data = load_syllable_data()
     drug_data = load_drug_data()
@@ -88,7 +88,8 @@ end
 
 function Mouse(id::Int, timestamp_data, syllable_data, drug_data, cfos_pts, cfos_intensities)
     tm = timestamp_data[id]
-    return Mouse(
+    try
+        Mouse(
         id=id,
         num_syllables=syllable_data[:num_syllables],
         syllables=syllable_data[id],
@@ -100,4 +101,7 @@ function Mouse(id::Int, timestamp_data, syllable_data, drug_data, cfos_pts, cfos
         off_frame=tm.off,
         last_frame=tm.last,
     )
+    catch
+        println("Mouse ", id, " does not full data suite")
+    end 
 end

@@ -1,8 +1,9 @@
 
 DIR_DATA = joinpath(@__DIR__, "../data/")
-PATH_TIMESTAMP = joinpath(DIR_DATA, "timestamps.csv")
+PATH_TIMESTAMP = joinpath(DIR_DATA, "frameStamps.csv")
 PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
 PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
+PATH_CFOS = joinpath(DIR_DATA, "cfos")
 
 START_OFFSET = 54000
 STOP_OFFSET = 27000
@@ -81,29 +82,25 @@ function load_cfos_data(fname::String)#brain_id::String)
 end
 
 function load_pts()
-    P = dict()
-    for fname in cd(readdir, joinpath(DIR_DATA, "points"))
+    P = Dict()
+    path = joinpath(PATH_CFOS, "points")
+    for fname in cd(readdir, joinpath(PATH_CFOS, path))
         m = parse(Int, split(fname,"_")[1])
-        try
-            x,y,z = load_cfos_data(fname)
-            P[m] = (x,y,z)
-        catch
-            print(m, " does not have associated cfos points data")
-        end
+        x,y,z = load_cfos_data(joinpath(path, fname))
+        P[m] = (x,y,z)
+        print(m, " does not have associated cfos points data")
     end
     return P
 end
 
 function load_intensities()
-    I = dict()
-    for fname in cd(readdir, joinpath(DIR_DATA, "intensities"))
+    I = Dict()
+    path = joinpath(PATH_CFOS, "intensities")
+    for fname in cd(readdir, path)
         m = parse(Int, split(fname,"_")[1])
-        try
-            x,y,z = load_cfos_data(fname)
-            I[m] = (x,y,z)
-        catch
-            print(m, " does not have associated cfos intensity data")
-        end
+        x,y,z = load_cfos_data(joinpath(path, fname))
+        I[m] = (x,y,z)
+        print(m, " does not have associated cfos intensity data")
     end
     return I
 end

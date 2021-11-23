@@ -9,6 +9,10 @@ Base.@kwdef mutable struct Mouse
     # Drug data
     drug::Int
 
+    # Cfos data
+    cfos_points
+    cfos_intensities
+
     # Epoch data
     first_frame
     on_frame
@@ -76,18 +80,21 @@ function make_mice(ids)
     timestamp_data = load_timestamp_data()
     syllable_data = load_syllable_data()
     drug_data = load_drug_data()
-    #cfos_data = load_cfos_data()
+    cfos_pts = load_pts()
+    cfos_intensities = load_intensities()
 
-    return map(i -> Mouse(i, timestamp_data, syllable_data, drug_data), ids) 
+    return map(i -> Mouse(i, timestamp_data, syllable_data, drug_data, cfos_pts, cfos_intensities), ids) 
 end
 
-function Mouse(id::Int, timestamp_data, syllable_data, drug_data)
+function Mouse(id::Int, timestamp_data, syllable_data, drug_data, cfos_pts, cfos_intensities)
     tm = timestamp_data[id]
     return Mouse(
         id=id,
         num_syllables=syllable_data[:num_syllables],
         syllables=syllable_data[id],
         drug=drug_data[id],
+        cfos_points = cfos_pts[id],
+        cfos_intensities = cfos_intensities[id],
         first_frame=tm.first,
         on_frame=tm.on,
         off_frame=tm.off,

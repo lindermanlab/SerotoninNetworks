@@ -117,3 +117,17 @@ function load_cfos()
     end
     return XYZ, I
 end
+
+function label_brain_areas()
+    # load the brain atlas
+    path_atlas = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
+    atlas = load(path_atlas)
+    data = atlas.data
+
+    # Iterate through all of the cfos data
+    for fname in cd(readdir, PATH_CFOS)
+        println("hi")
+
+    end
+
+end

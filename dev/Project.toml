@@ -1,2 +1,6 @@
 [deps]
+FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
+IJulia = "7073ff75-c697-5162-941a-fcdaad2a7d2a"
+NRRD = "9bb6cfbd-7763-5393-b1b5-1c8e09872146"
+Revise = "295af30f-e4ad-537b-8983-00126c2a3abe"
 SerotoninNetworks = "d59e0df4-4f2a-43c8-8f04-f933a4c95e32"

@@ -66,7 +66,9 @@ end
 """
     load_cfos_data()
 
-Returns a tuple (x,y,z) corresponding to the x, y, and z coordinates of the cfos points.
+Returns two dictionaries, indexed by m, the ID of the mouse:
+    XYZ:: tuple (x,y,z) corresponding to the x, y, and z coordinates of the cfos points.
+    I:: real # corresponding to the intensity at that point 
 """
 
 function filter_cfos_data()
@@ -100,44 +102,18 @@ function filter_cfos_data()
             println(fname, " has no associated intensity")
         end
     end
-
-
 end
 
-function load_cfos_data(fname::String)#brain_id::String)
-    # Load dataframe
-    cfos = DataFrame(CSV.File(fname, header=0))
-
-    # Keep only valid indices 
-    #filter!(x -> x.Column1 > 0 && x.Column1 < CFOS_DIMS[1], cfos)
-    #filter!(x -> x.Column2 > 0 && x.Column2 < CFOS_DIMS[2], cfos)
-    #filter!(x -> x.Column3 > 0 && x.Column3 < CFOS_DIMS[3], cfos)
-
-    return cfos.Column1, cfos.Column2, cfos.Column3
-end
-
-function load_pts()
-    println("Loading cfos points")
-    P = Dict()
-    path = joinpath(PATH_CFOS, "points")
-    for fname in cd(readdir, joinpath(PATH_CFOS, path))
-        m = parse(Int, split(fname,"_")[1])
-        print(m,"-")
-        x,y,z = load_cfos_data(joinpath(path, fname))
-        P[m] = (x,y,z)
-    end
-    return P
-end
-
-function load_intensities()
-    println("Loading cfos intensities")
+function load_cfos()
+    XYZ = Dict()
     I = Dict()
-    path = joinpath(PATH_CFOS, "intensities")
-    for fname in cd(readdir, path)
+    println("Loading cfos data")
+    for fname in cd(readdir, PATH_CFOS)
         m = parse(Int, split(fname,"_")[1])
         print(m,"-")
-        x,y,z = load_cfos_data(joinpath(path, fname))
-        I[m] = (x,y,z)
+        cfos = DataFrame(CSV.File(joinpath(PATH_CFOS, fname), header=0))
+        XYZ[m] = (cfos.Column1, cfos.Column2, cfos.Column3)
+        I[m] = cfos.Column4
     end
-    return I
+    return XYZ, I
 end

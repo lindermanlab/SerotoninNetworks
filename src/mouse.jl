@@ -80,10 +80,9 @@ function make_mice(ids::Vector{Int})
     timestamp_data = load_timestamp_data()
     syllable_data = load_syllable_data()
     drug_data = load_drug_data()
-    cfos_pts = load_pts()
-    cfos_intensities = load_intensities()
+    XYZ, I = load_cfos()
 
-    return map(i -> Mouse(i, timestamp_data, syllable_data, drug_data, cfos_pts, cfos_intensities), ids) 
+    return map(i -> Mouse(i, timestamp_data, syllable_data, drug_data, XYZ, I), ids) 
 end
 
 function Mouse(id::Int, timestamp_data, syllable_data, drug_data, cfos_pts, cfos_intensities)
@@ -102,6 +101,6 @@ function Mouse(id::Int, timestamp_data, syllable_data, drug_data, cfos_pts, cfos
         last_frame=tm.last,
     )
     catch
-        println("Mouse ", id, " does not full data suite")
+        println("Mouse ", id, " does not have full data suite")
     end 
 end

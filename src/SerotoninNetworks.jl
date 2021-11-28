@@ -6,6 +6,8 @@ module SerotoninNetworks
 
 # Loading files
 using DataFrames, CSV, HDF5, NRRD, FileIO
+using StatsBase
+using StatsFuns
 
 # ===
 # Exports
@@ -14,7 +16,7 @@ using DataFrames, CSV, HDF5, NRRD, FileIO
 # Mouse API
 export make_mice
 export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribution
-export filter_cfos_data, voxelize
+export filter_cfos_data, voxelize, label_epochs, load_atlas
 
 
 # ===

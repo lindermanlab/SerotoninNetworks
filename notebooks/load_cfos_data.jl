@@ -15,18 +15,15 @@ end
 # ╔═╡ 2567fc11-d74a-4c63-af5d-77c2af7ef63b
 begin
 	DIR_DATA = joinpath(@__DIR__, "../data/")
-	PATH_CFOS = joinpath(DIR_DATA, "raw")
-	# datadir = "/Users/nicole/Dropbox/Grad school/Linderman lab/Serotonin project/SerotoninNetworks/data/raw/001-pts.csv"
-	datadir = "/Users/nicole/Dropbox/Grad school/Linderman lab/Serotonin project/SerotoninNetworks/data/raw"
-	CFOS_DIMS = (1770, 1890, 1600)
-	MICE_IDS = ["1","4","7","14","12","19","36","38","50","60"]
-end;
-
-# ╔═╡ a61036ba-ecb5-4f73-a5c9-70e3e656f731
-begin
-	str = "010_cfos_tx_pts.csv"
-	int = split(str,"_")[1]
-	parse(Int,int)
+	PATH_TIMESTAMP = joinpath(DIR_DATA, "frameStamps.csv")
+	PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
+	PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
+	PATH_CFOS = joinpath(DIR_DATA, "cfos")
+	
+	START_OFFSET = 54000
+	STOP_OFFSET = 27000
+	#CFOS_DIMS = (1770, 1890, 1600)
+	CFOS_DIMS = (378, 354, 320)
 end
 
 # ╔═╡ 13c423f6-d7c7-4ea4-a3ac-8d7cd4ee2ecd
@@ -66,18 +63,47 @@ function voxelize(coords, voxel_size; cfos_dims=CFOS_DIMS)
 end
 
 # ╔═╡ c2bc05ff-45c6-44c7-810b-8c7c6e10454a
-function load_cfos_data(brain_id::String)
-    # Load dataframe
-    path = joinpath(PATH_CFOS, brain_id * "-pts.csv")
-    cfos = DataFrame(CSV.File(path, header=0))
-    cfos = cfos[:, 1]
-
-    # Convert to cartesian coordinates
-    cartesian_coords = CartesianIndices(CFOS_DIMS)[cfos]
-    x, y, z = Tuple([c[i] for c in cartesian_coords] for i in 1:3)
-
-    return x, y, z
+begin
+	function load_cfos_data(fname::String)#brain_id::String)
+	    # Load dataframe
+	    cfos = DataFrame(CSV.File(fname, header=0))
+	    println(fname)
+	    cfos = cfos[:, 1]
+	
+	    # Convert to cartesian coordinates
+	    cartesian_coords = CartesianIndices(CFOS_DIMS)[cfos]
+	    x, y, z = Tuple([c[i] for c in cartesian_coords] for i in 1:3)
+	
+	    return x, y, z
+	end
+	
+	function load_pts()
+	    P = Dict()
+	    path = joinpath(PATH_CFOS, "points")
+	    for fname in cd(readdir, joinpath(PATH_CFOS, path))[1:3]
+	        m = parse(Int, split(fname,"_")[1])
+	        x,y,z = load_cfos_data(joinpath(path, fname))
+	        P[m] = (x,y,z)
+	        print(m, " does not have associated cfos points data")
+	    end
+	    return P
+	end
+	
+	function load_intensities()
+	    I = Dict()
+	    path = joinpath(PATH_CFOS, "intensities")[1:3]
+	    for fname in cd(readdir, path)
+	        m = parse(Int, split(fname,"_")[1])
+	        x,y,z = load_cfos_data(joinpath(path, fname))
+	        I[m] = (x,y,z)
+	        print(m, " does not have associated cfos intensity data")
+	    end
+	    return I
+	end
 end
+
+# ╔═╡ 1de98d64-228e-494b-b612-113afbd9f4fa
+pts = load_pts()
 
 # ╔═╡ 81f41366-2d7e-4534-82a2-9712e3b1cbea
 begin
@@ -1076,12 +1102,12 @@ version = "0.9.1+5"
 # ╔═╡ Cell order:
 # ╠═09ebbc34-48ca-11ec-2abf-d79225833a02
 # ╠═2567fc11-d74a-4c63-af5d-77c2af7ef63b
-# ╠═a61036ba-ecb5-4f73-a5c9-70e3e656f731
 # ╠═13c423f6-d7c7-4ea4-a3ac-8d7cd4ee2ecd
 # ╠═2a976a6a-1c71-4430-978e-4ad1816d4336
 # ╠═b7a67a22-45c9-495f-b632-8b689e34332a
 # ╠═5b23696a-1eb3-4610-9336-b87e089993bb
 # ╠═c2bc05ff-45c6-44c7-810b-8c7c6e10454a
+# ╠═1de98d64-228e-494b-b612-113afbd9f4fa
 # ╠═81f41366-2d7e-4534-82a2-9712e3b1cbea
 # ╠═67ae27aa-76d1-4d2a-a5ec-03a0bf832e61
 # ╠═815e6c98-a8a9-402a-ab98-17f2d00a5fbe

@@ -128,12 +128,14 @@ function make_mice(ids::Vector{Int}; num_position_bins=3, num_velocity_bins=5)
     rs = get_radii(r, num_position_bins)
 
     return map(i -> Mouse(i, timestamp_data, syllable_data, position_x, position_y, rs, velocity, 
-                                                        num_velocity_bins, drug_data, XYZ, I), ids) 
+                                                       num_velocity_bins, drug_data, XYZ, I), ids) 
 end
 
 function Mouse(id::Int, timestamp_data, syllable_data, position_x, position_y, rs, velocity, 
                                     num_velocity_bins, drug_data, cfos_pts, cfos_intensities)
     tm = timestamp_data[id]
+
+    println(rs)
     
     # position processing
     function get_position_bin(x,y)

@@ -15,7 +15,7 @@ using StatsFuns
 
 # Mouse API
 export make_mice
-export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribution
+export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribution, recenter
 export filter_cfos_data, voxelize, label_epochs, load_atlas
 
 

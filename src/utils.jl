@@ -117,7 +117,7 @@ function voxelize(coords, voxel_size; cfos_dims=CFOS_DIMS)
 end
 
 function get_atlas(resolution=10)
-    full_atlas = load_atlas().data
+    full_atlas = load(PATH_ATLAS).data
     return full_atlas[1:resolution:end, 1:resolution:end, 1:resolution:end]
 end
 

@@ -1,4 +1,10 @@
+# Ignore image and data directories
 figures/
 data/
 
+# Ignore cache folders
 .ipynb_checkpoints
+.DS_Store
+
+# Ignore data
+*.npz

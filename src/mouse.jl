@@ -1,3 +1,5 @@
+# Code for storing all the data in a mouse datatype
+
 Base.@kwdef mutable struct Mouse
     # Labels etc.
     id::Int  # Unique!

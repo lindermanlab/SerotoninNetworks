@@ -1,3 +1,5 @@
+# Code for loading files
+
 
 DIR_DATA = joinpath(@__DIR__, "../data/")
 PATH_TIMESTAMP = joinpath(DIR_DATA, "frameStamps.csv")
@@ -5,9 +7,7 @@ PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
 PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
 PATH_CFOS = joinpath(DIR_DATA, "cfos")
 
-START_OFFSET = 54000
-STOP_OFFSET = 27000
-CFOS_DIMS = (378, 354, 320)
+
 
 
 """
@@ -165,7 +165,7 @@ function load_atlas(cfos_dims=CFOS_DIMS)
     atlas = load(path_atlas)
     data = atlas.data
 
-    if ! isnothing(cfos_dims)
+    if !isnothing(cfos_dims)
         a1,a2,a3 = size(data)
         c2,c1,c3 = cfos_dims
 

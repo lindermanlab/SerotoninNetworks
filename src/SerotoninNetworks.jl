@@ -20,6 +20,14 @@ export filter_cfos_data, voxelize, label_epochs, load_atlas
 
 
 # ===
+# Constants
+# ===
+START_OFFSET = 54000
+STOP_OFFSET = 27000
+CFOS_DIMS = (378, 354, 320)
+
+
+# ===
 # Includes
 # ===
 include("files.jl")

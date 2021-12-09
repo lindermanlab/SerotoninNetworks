@@ -1,4 +1,5 @@
-CFOS_DIMS = (378, 354, 320)
+# Utility functions
+
 
 """
     voxelize(coords, voxel_size; cfos_dims=CFOS_DIMS)

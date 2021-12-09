@@ -22,7 +22,7 @@ begin
 	
 	START_OFFSET = 54000
 	STOP_OFFSET = 27000
-	#CFOS_DIMS = (1770, 1890, 1600)
+	RAW_CFOS_DIMS = (1770, 1890, 1600)
 	CFOS_DIMS = (378, 354, 320)
 end
 
@@ -62,6 +62,9 @@ function voxelize(coords, voxel_size; cfos_dims=CFOS_DIMS)
     return counts
 end
 
+# ╔═╡ ebd29d83-2e91-4bb0-bdb2-067811f6532a
+
+
 # ╔═╡ c2bc05ff-45c6-44c7-810b-8c7c6e10454a
 begin
 	function load_cfos_data(fname::String)#brain_id::String)
@@ -69,11 +72,13 @@ begin
 	    cfos = DataFrame(CSV.File(fname, header=0))
 	    println(fname)
 	    cfos = cfos[:, 1]
+		
+		
 	
 	    # Convert to cartesian coordinates
-	    cartesian_coords = CartesianIndices(CFOS_DIMS)[cfos]
-	    x, y, z = Tuple([c[i] for c in cartesian_coords] for i in 1:3)
-	
+	    #cartesian_coords = CartesianIndices(RAW_CFOS_DIMS)[cfos]
+	    #x, y, z = Tuple([c[i] for c in cartesian_coords] for i in 1:3)
+		error()
 	    return x, y, z
 	end
 	
@@ -83,23 +88,23 @@ begin
 	    for fname in cd(readdir, joinpath(PATH_CFOS, path))[1:3]
 	        m = parse(Int, split(fname,"_")[1])
 	        x,y,z = load_cfos_data(joinpath(path, fname))
-	        P[m] = (x,y,z)
-	        print(m, " does not have associated cfos points data")
+	    #     P[m] = (x,y,z)
+	    #     print(m, " does not have associated cfos points data")
 	    end
 	    return P
 	end
 	
-	function load_intensities()
-	    I = Dict()
-	    path = joinpath(PATH_CFOS, "intensities")[1:3]
-	    for fname in cd(readdir, path)
-	        m = parse(Int, split(fname,"_")[1])
-	        x,y,z = load_cfos_data(joinpath(path, fname))
-	        I[m] = (x,y,z)
-	        print(m, " does not have associated cfos intensity data")
-	    end
-	    return I
-	end
+	# function load_intensities()
+	#     I = Dict()
+	#     path = joinpath(PATH_CFOS, "intensities")[1:3]
+	#     for fname in cd(readdir, path)
+	#         m = parse(Int, split(fname,"_")[1])
+	#         x,y,z = load_cfos_data(joinpath(path, fname))
+	#         I[m] = (x,y,z)
+	#         print(m, " does not have associated cfos intensity data")
+	#     end
+	#     return I
+	# end
 end
 
 # ╔═╡ 1de98d64-228e-494b-b612-113afbd9f4fa
@@ -1106,6 +1111,7 @@ version = "0.9.1+5"
 # ╠═2a976a6a-1c71-4430-978e-4ad1816d4336
 # ╠═b7a67a22-45c9-495f-b632-8b689e34332a
 # ╠═5b23696a-1eb3-4610-9336-b87e089993bb
+# ╠═ebd29d83-2e91-4bb0-bdb2-067811f6532a
 # ╠═c2bc05ff-45c6-44c7-810b-8c7c6e10454a
 # ╠═1de98d64-228e-494b-b612-113afbd9f4fa
 # ╠═81f41366-2d7e-4534-82a2-9712e3b1cbea

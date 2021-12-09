@@ -19,7 +19,9 @@
 To create a Julia script or Pluto notebook that uses `SerotoninNetworks`, initiate the script with the following line:
 
 ```
-using Pkg; Pkg.activate(joinpath(@__DIR__, "path_to_serotonin_networks/dev"))
+using Pkg
+Pkg.activate(joinpath(@__DIR__, "path_to_serotonin_networks/dev"))
+Pkg.instantiate()
 ```
 
 Here, `path_to_serotonin_networks` is the relative path from the folder your script or notebook is in to the main `SerotoninNetworks/` folder.

@@ -158,7 +158,7 @@ function load_cfos()
     return XYZ, I
 end
 
-function load_atlas(cfos_dims=nothing)
+function load_atlas(cfos_dims=CFOS_DIMS)
     # note: the resolution should be at the same resolution as the voxels 
     # load the brain atlas
     path_atlas = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")

@@ -75,7 +75,7 @@ function load_scalar_data()
     end
 
     R = _center(X, Y)
-    
+
     return R, V
 end
 
@@ -87,33 +87,35 @@ Returns a vector `d`  where `d[i]` is the drug of mouse `i`.
 function load_drug_data()
     translator = DataFrame(CSV.File(PATH_TRANSLATOR, header=1))
 
-    @assert(
-        all([r == row["brain#"] for (r, row) in enumerate(eachrow(translator))]),
-        "Translator table is broken."
-    )
+    P = all([r == row["brain#"] for (r, row) in enumerate(eachrow(translator))])
+    @assert(P, "Translator table is broken.")
 
     return translator[:, "drug#"]
 end
 
 """
-    load_cfos_data()
+    load_cfos_data(mice=:all; verbose=false)
 
-Returns two dictionaries, indexed by m, the ID of the mouse:
-    XYZ:: tuple (x,y,z) corresponding to the x, y, and z coordinates of the cfos points.
-    I:: real # corresponding to the intensity at that point 
+Returns a dictionary `C` where `C[m]` is a list of cfos points (position and intensity) for
+mouse `m`. The optional argument `mice` can either be `:all`, in which case every mouse's
+cfos data will be loaded, or a collection of integers specifying which mice to load.
 """
-function load_cfos()
-    XYZ = Dict()
-    I = Dict()
-    println("Loading cfos data")
-    for fname in cd(readdir, PATH_CFOS)
-        m = parse(Int, split(fname,"_")[1])
-        print(m,"-")
-        cfos = DataFrame(CSV.File(joinpath(PATH_CFOS, fname), header=0))
-        XYZ[m] = (cfos.Column1, cfos.Column2, cfos.Column3)
-        I[m] = cfos.Column4
+function load_cfos(mice=:all; verbose=false)
+    C = Dict()
+
+    # Filter filenames, just in case another file is lurking around in that folder
+    cfos_files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
+    if mice != :all
+        cfos_files = filter(f -> parse(Int, f[1:3]) in mice, cfos_files)
     end
-    return XYZ, I
+
+    for f in cfos_files
+        verbose && println("Loading mouse $(f[1:3])")
+        m = parse(Int, f[1:3])
+        C[m] = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i]))
+    end
+
+    return C
 end
 
 """
@@ -142,7 +144,9 @@ end
 
 
 
+# ===
 # Utility functions
+# ===
 
 map(d::Dict, keys::AbstractArray) = map(i -> d[i], keys)
 
@@ -162,8 +166,8 @@ function _center(mice_x, mice_y)
     # Compute distances to center
     R = Dict()
     for m in keys(mice_x)
-        x̃ = mice_x[m] - x̄
-        ỹ = mice_y[m] - ȳ
+        x̃ = mice_x[m] .- x̄
+        ỹ = mice_y[m] .- ȳ
 
         R[m] = sqrt.(x̃ .^ 2 + ỹ .^ 2)
     end

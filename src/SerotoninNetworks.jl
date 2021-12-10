@@ -29,6 +29,9 @@ export load_atlas
 # Utilities
 export voxelize, normalized_bincount
 
+# Factorizations
+export projected_gradient_descent, SquareLoss
+
 
 
 
@@ -50,5 +53,6 @@ CFOS_DIMS = (378, 354, 320)
 include("utils.jl")
 include("files.jl")
 include("mouse.jl")
+include("factorization.jl")
 
 end

@@ -643,7 +643,7 @@ version = "1.3.8"
 uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
 
 [[SerotoninNetworks]]
-deps = ["CSV", "DataFrames", "HDF5"]
+deps = ["CSV", "DataFrames", "FileIO", "HDF5", "NRRD", "StatsBase"]
 path = ".."
 uuid = "d59e0df4-4f2a-43c8-8f04-f933a4c95e32"
 version = "0.1.0"

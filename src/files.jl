@@ -1,13 +1,21 @@
+# Code for loading files
+
 
 DIR_DATA = joinpath(@__DIR__, "../data/")
-PATH_TIMESTAMP = joinpath(DIR_DATA, "frameStamps.csv")
-PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
-PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
-PATH_CFOS = joinpath(DIR_DATA, "cfos")
 
-START_OFFSET = 54000
-STOP_OFFSET = 27000
-CFOS_DIMS = (378, 354, 320)
+# Drug
+PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
+
+# Fos
+PATH_CFOS = joinpath(DIR_DATA, "cfos")
+PATH_ATLAS = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
+
+# Behavior
+PATH_FRAMESTAMP = joinpath(DIR_DATA, "framestamps.csv")
+PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
+PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
+
+
 
 
 """
@@ -17,12 +25,10 @@ Returns a vector `τ` where `τ[i]` is a named tuple `(first, on, off, last)` co
 timestamps for mouse `i`.
 """
 function load_timestamp_data()
-    timestamps = DataFrame(CSV.File(PATH_TIMESTAMP, header=["on", "off"]))
+    timestamps = DataFrame(CSV.File(PATH_FRAMESTAMP, header=["on", "off"]))
 
-    return map(
-        r -> (first=r.on - START_OFFSET, on=r.on, off=r.off, last=r.off + STOP_OFFSET),
-        eachrow(timestamps)
-    )
+    f = r -> (first=r.on - START_OFFSET, on=r.on, off=r.off, last=r.off + STOP_OFFSET)
+    return map(f, eachrow(timestamps))
 end
 
 """
@@ -47,44 +53,30 @@ function load_syllable_data()
     return syllables
 end
 
-function recenter(position_x, position_y)
-	all_x = vcat([position_x[key] for key in keys(position_x)]...)
-	all_y = vcat([position_y[key] for key in keys(position_y)]...)
-	
-    # Summary statistics for computing shape of box 
-    x̄ = mean(all_x)
-	ȳ = mean(all_y)
-	xmax = maximum(all_x)
-	ymax = maximum(all_y)
-	xmin = minimum(all_x)
-	ymin = minimum(all_y)
-	
-    # Get maximum and minimum
-	rx = (xmin-xmax)/2
-	ry = (ymin-ymax)/2
-	r = maximum([rx,ry])
-	
-	for key in keys(position_x)
-		position_x[key] .-= x̄ #recenter
-		position_y[key] .-= ȳ #recenter
-	end
-	return position_x, position_y, r
-end
+"""
+    load_scalar_data()
 
-function load_scalars()
-	fname = joinpath(DIR_DATA, "behaviour", "mouse_scalars.h5")
-	fid = h5open(fname, "r")
-	position_x = Dict()
-	position_y = Dict()
-	velocity = Dict()
-	for key in keys(fid)
-		position_x[key]= filter(!isnan, read(fid[key]["centroid_x_mm"]))
-		position_y[key]= filter(!isnan, read(fid[key]["centroid_y_mm"]))
-		velocity[key]= filter(!isnan, read(fid[key]["velocity_2d_mm"]))
-	end
-	close(fid)
-    position_x, position_y, r = recenter(position_x, position_y)
-    return position_x, position_y, r, velocity
+Returns dictionaries `R, V` where `R[i]` is a vector of positions (distances from center) 
+and `V[i]` is a vector of velocities.
+"""
+function load_scalar_data()
+    X = Dict()
+    Y = Dict()
+    V = Dict()
+
+    h5open(PATH_SCALARS, "r") do f
+        for m_string in keys(f)
+            m = parse(Int, m_string)
+
+            X[m]= filter(!isnan, read(f[m_string]["centroid_x_mm"]))
+            Y[m]= filter(!isnan, read(f[m_string]["centroid_y_mm"]))
+            V[m]= filter(!isnan, read(f[m_string]["velocity_2d_mm"]))
+        end
+    end
+
+    R = _center(X, Y)
+
+    return R, V
 end
 
 """
@@ -95,90 +87,91 @@ Returns a vector `d`  where `d[i]` is the drug of mouse `i`.
 function load_drug_data()
     translator = DataFrame(CSV.File(PATH_TRANSLATOR, header=1))
 
-    @assert(
-        all([r == row["brain#"] for (r, row) in enumerate(eachrow(translator))]),
-        "Translator table is broken."
-    )
+    P = all([r == row["brain#"] for (r, row) in enumerate(eachrow(translator))])
+    @assert(P, "Translator table is broken.")
 
     return translator[:, "drug#"]
 end
 
 """
-    load_cfos_data()
+    load_cfos_data(mice=:all; verbose=false)
 
-Returns two dictionaries, indexed by m, the ID of the mouse:
-    XYZ:: tuple (x,y,z) corresponding to the x, y, and z coordinates of the cfos points.
-    I:: real # corresponding to the intensity at that point 
+Returns a dictionary `C` where `C[m]` is a list of cfos points (position and intensity) for
+mouse `m`. The optional argument `mice` can either be `:all`, in which case every mouse's
+cfos data will be loaded, or a collection of integers specifying which mice to load.
 """
+function load_cfos(mice=:all; verbose=false)
+    C = Dict()
 
-function filter_cfos_data()
-    ## We only need to run this once on all the data!
-    
-    # Do the points first
-    path_points = joinpath(PATH_CFOS, "points")
-    path_intensities = joinpath(PATH_CFOS, "intensities")
-    println("Filtering the data")
-
-    for fname in cd(readdir, joinpath(PATH_CFOS, path_points))
-        try
-            mstring = split(fname,"_")[1]
-            m = parse(Int, mstring)
-            
-            print(m,"-")
-            
-            fpath_points = joinpath(path_points, fname)
-            fpath_intensities = joinpath(path_intensities, mstring*"_intensity.csv")
-            
-            cfos = DataFrame(CSV.File(fpath_points, header=["x", "y", "z"]))
-            cfos_intensities = DataFrame(CSV.File(fpath_intensities, header=["I"]))
-            cfos.I = cfos_intensities.I
-
-            filter!([:x, :y, :z] => (x, y, z) -> x > 0 && x < CFOS_DIMS[1]
-                                                && y > 0 && y < CFOS_DIMS[2]
-                                                && z > 0 && z < CFOS_DIMS[3], cfos)
-            writepath = joinpath(PATH_CFOS, mstring*"_cfos.csv")
-            CSV.write(writepath, cfos, writeheader=false)
-        catch
-            println(fname, " has no associated intensity")
-        end
+    # Filter filenames, just in case another file is lurking around in that folder
+    cfos_files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
+    if mice != :all
+        cfos_files = filter(f -> parse(Int, f[1:3]) in mice, cfos_files)
     end
+
+    for f in cfos_files
+        verbose && println("Loading mouse $(f[1:3])")
+        m = parse(Int, f[1:3])
+        C[m] = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i]))
+    end
+
+    return C
 end
 
-function load_cfos()
-    XYZ = Dict()
-    I = Dict()
-    println("Loading cfos data")
-    for fname in cd(readdir, PATH_CFOS)
-        m = parse(Int, split(fname,"_")[1])
-        print(m,"-")
-        cfos = DataFrame(CSV.File(joinpath(PATH_CFOS, fname), header=0))
-        XYZ[m] = (cfos.Column1, cfos.Column2, cfos.Column3)
-        I[m] = cfos.Column4
-    end
-    return XYZ, I
-end
+"""
+    load_atlas(cfos_dims=CFOS_DIMS)
 
-function load_atlas(cfos_dims=CFOS_DIMS)
-    # note: the resolution should be at the same resolution as the voxels 
-    # load the brain atlas
-    path_atlas = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
-    atlas = load(path_atlas)
-    data = atlas.data
+Load the Allen Brain Atlas and subsample it to have resolution `cfos_dims`.
+"""
+function load_atlas(cfos_dims=CFOS_DIMS; voxel_size=1)
+    atlas = load(PATH_ATLAS).data
 
-    if ! isnothing(cfos_dims)
-        a1,a2,a3 = size(data)
-        c2,c1,c3 = cfos_dims
+    a1, a2, a3 = size(atlas)
+    c2, c1, c3 = cfos_dims
 
-        d1 = round.(Int,LinRange(1,a1,c1))
-        d2 = round.(Int,LinRange(1,a2,c2))
-        d3 = round.(Int,LinRange(1,a3,c3))
+    d1 = round.(Int, LinRange(1, a1, c1))
+    d2 = round.(Int, LinRange(1, a2, c2))
+    d3 = round.(Int, LinRange(1, a3, c3))
 
-        data = data[d1, d2, d3]
-    end
+    # First subsample atlas at CFOS resolution
+    atlas = atlas[d1, d2, d3]
 
-    atlas_ids = unique(data)
+    # Then subsample at voxel resoltuion
+    atlas = atlas[1:voxel_size:end, 1:voxel_size:end, 1:voxel_size:end]
+
+    atlas_ids = unique(atlas)
     atlas_labels = Dict(i => ind for (ind, i) in enumerate(atlas_ids))
-    labeled_atlas = map(x -> atlas_labels[x], data);
+    
+    return map(atlas_labels, atlas)
+end
 
-    return labeled_atlas
+
+
+
+# ===
+# Utility functions
+# ===
+
+Base.map(d::Dict, keys::AbstractArray) = map(i -> d[i], keys)
+
+"""
+    recenter(position_x, position_y)
+
+Translate coordinates so that `(0, 0)` is the center of the bucket.
+"""
+function _center(mice_x, mice_y)
+    # Get center
+    x̄ = mean(reduce(vcat, values(mice_x)))
+    ȳ = mean(reduce(vcat, values(mice_y)))
+
+    # Compute distances to center
+    R = Dict()
+    for m in keys(mice_x)
+        x̃ = mice_x[m] .- x̄
+        ỹ = mice_y[m] .- ȳ
+
+        R[m] = sqrt.(x̃ .^ 2 + ỹ .^ 2)
+    end
+
+    return R
 end

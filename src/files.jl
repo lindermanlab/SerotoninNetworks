@@ -53,44 +53,30 @@ function load_syllable_data()
     return syllables
 end
 
-function recenter(position_x, position_y)
-	all_x = vcat([position_x[key] for key in keys(position_x)]...)
-	all_y = vcat([position_y[key] for key in keys(position_y)]...)
-	
-    # Summary statistics for computing shape of box 
-    x̄ = mean(all_x)
-	ȳ = mean(all_y)
-	xmax = maximum(all_x)
-	ymax = maximum(all_y)
-	xmin = minimum(all_x)
-	ymin = minimum(all_y)
-	
-    # Get maximum and minimum
-	rx = (xmin-xmax)/2
-	ry = (ymin-ymax)/2
-	r = maximum([rx,ry])
-	
-	for key in keys(position_x)
-		position_x[key] .-= x̄ #recenter
-		position_y[key] .-= ȳ #recenter
-	end
-	return position_x, position_y, r
-end
+"""
+    load_scalar_data()
 
-function load_scalars()
-	fname = joinpath(DIR_DATA, "behaviour", "mouse_scalars.h5")
-	fid = h5open(fname, "r")
-	position_x = Dict()
-	position_y = Dict()
-	velocity = Dict()
-	for key in keys(fid)
-		position_x[key]= filter(!isnan, read(fid[key]["centroid_x_mm"]))
-		position_y[key]= filter(!isnan, read(fid[key]["centroid_y_mm"]))
-		velocity[key]= filter(!isnan, read(fid[key]["velocity_2d_mm"]))
-	end
-	close(fid)
-    position_x, position_y, r = recenter(position_x, position_y)
-    return position_x, position_y, r, velocity
+Returns dictionaries `R, V` where `R[i]` is a vector of positions (distances from center) 
+and `V[i]` is a vector of velocities.
+"""
+function load_scalar_data()
+    X = Dict()
+    Y = Dict()
+    V = Dict()
+
+    h5open(PATH_SCALARS, "r") do f
+        for m_string in keys(f)
+            m = parse(Int, m_string)
+
+            X[m]= filter(!isnan, read(f[m_string]["centroid_x_mm"]))
+            Y[m]= filter(!isnan, read(f[m_string]["centroid_y_mm"]))
+            V[m]= filter(!isnan, read(f[m_string]["velocity_2d_mm"]))
+        end
+    end
+
+    R = _center(X, Y)
+    
+    return R, V
 end
 
 """
@@ -153,4 +139,34 @@ function load_atlas(cfos_dims=CFOS_DIMS)
     return map(atlas_labels, atlas)
 end
 
+
+
+
+# Utility functions
+
 map(d::Dict, keys::AbstractArray) = map(i -> d[i], keys)
+
+"""
+    recenter(position_x, position_y)
+
+Translate coordinates so that `(0, 0)` is the center of the bucket.
+"""
+function _center(mice_x, mice_y)
+    # X = reduce(vcat, values(mice_x))
+    # Y = reduce(vcat, values(mice_y))
+    
+    # Get center
+    x̄ = reduce(mean ∘ vcat, values(mice_x))
+    ȳ = reduce(mean ∘ vcat, values(mice_y))
+
+    # Compute distances to center
+    R = Dict()
+    for m in keys(mice_x)
+        x̃ = mice_x[m] - x̄
+        ỹ = mice_y[m] - ȳ
+
+        R[m] = sqrt.(x̃ .^ 2 + ỹ .^ 2)
+    end
+
+    return R
+end

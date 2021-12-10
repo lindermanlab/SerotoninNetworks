@@ -5,9 +5,12 @@ module SerotoninNetworks
 # ===
 
 # Loading files
-using DataFrames, CSV, HDF5, NRRD, FileIO
-using StatsBase
-using StatsFuns
+using DataFrames
+using FileIO
+using CSV, HDF5, NRRD
+
+# Statistics
+using StatsBase: mean
 
 
 
@@ -17,9 +20,9 @@ using StatsFuns
 # ===
 
 # Mouse API
-export make_mice
-export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribution, recenter
-export filter_cfos_data, voxelize, label_epochs, load_atlas
+export Mouse, make_mice
+export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribution
+export voxelize, label_epochs, load_atlas
 
 # Additional data
 export load_atlas

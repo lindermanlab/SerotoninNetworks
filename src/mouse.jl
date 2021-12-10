@@ -73,7 +73,13 @@ end
 
 make_mice(id::Int) = first(make_mice([id]))
 
-function make_mice(ids::Vector{Int}; num_position_bins=3, num_velocity_bins=5, verbose=true)
+function make_mice(
+    ids::Vector{Int}; 
+    num_position_bins=3, 
+    num_velocity_bins=5, 
+    voxel_size=3,
+    verbose=true
+)
     drugs = load_drug_data()
     fos = load_cfos(ids, verbose=verbose)
 
@@ -84,7 +90,7 @@ function make_mice(ids::Vector{Int}; num_position_bins=3, num_velocity_bins=5, v
     radii = _put_in_bins(radii, _make_radii_bins(radii, num_position_bins))
     velocities = _put_in_bins(velocities, num_velocity_bins)
 
-    f = i -> Mouse(i, drugs, fos, timestamps, syllables, radii, velocities)
+    f = i -> Mouse(i, drugs, fos, timestamps, syllables, radii, velocities, voxel_size)
     return map(f, ids) 
 end
 
@@ -96,6 +102,7 @@ function Mouse(
     syllable_data, 
     radii_data, 
     velocity_data, 
+    voxel_size
 )
     tm = timestamp_data[id]
 
@@ -107,7 +114,7 @@ function Mouse(
             position=radii_data[id],
             velocity=velocity_data[id],
             drug=drug_data[id],
-            cfos=cfos_data[id],
+            cfos=voxelize(cfos_data[id]; voxel_size=voxel_size),
             first_frame=tm.first,
             on_frame=tm.on,
             off_frame=tm.off,

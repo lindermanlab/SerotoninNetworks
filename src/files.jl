@@ -123,7 +123,7 @@ end
 
 Load the Allen Brain Atlas and subsample it to have resolution `cfos_dims`.
 """
-function load_atlas(cfos_dims=CFOS_DIMS)
+function load_atlas(cfos_dims=CFOS_DIMS; voxel_size=1)
     atlas = load(PATH_ATLAS).data
 
     a1, a2, a3 = size(atlas)
@@ -133,7 +133,11 @@ function load_atlas(cfos_dims=CFOS_DIMS)
     d2 = round.(Int, LinRange(1, a2, c2))
     d3 = round.(Int, LinRange(1, a3, c3))
 
+    # First subsample atlas at CFOS resolution
     atlas = atlas[d1, d2, d3]
+
+    # Then subsample at voxel resoltuion
+    atlas = atlas[1:voxel_size:end, 1:voxel_size:end, 1:voxel_size:end]
 
     atlas_ids = unique(atlas)
     atlas_labels = Dict(i => ind for (ind, i) in enumerate(atlas_ids))
@@ -148,7 +152,7 @@ end
 # Utility functions
 # ===
 
-map(d::Dict, keys::AbstractArray) = map(i -> d[i], keys)
+Base.map(d::Dict, keys::AbstractArray) = map(i -> d[i], keys)
 
 """
     recenter(position_x, position_y)
@@ -156,12 +160,9 @@ map(d::Dict, keys::AbstractArray) = map(i -> d[i], keys)
 Translate coordinates so that `(0, 0)` is the center of the bucket.
 """
 function _center(mice_x, mice_y)
-    # X = reduce(vcat, values(mice_x))
-    # Y = reduce(vcat, values(mice_y))
-    
     # Get center
-    x̄ = reduce(mean ∘ vcat, values(mice_x))
-    ȳ = reduce(mean ∘ vcat, values(mice_y))
+    x̄ = mean(reduce(vcat, values(mice_x)))
+    ȳ = mean(reduce(vcat, values(mice_y)))
 
     # Compute distances to center
     R = Dict()

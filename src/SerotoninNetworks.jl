@@ -22,10 +22,12 @@ using StatsBase: mean
 # Mouse API
 export Mouse, make_mice
 export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribution
-export voxelize, label_epochs, load_atlas
 
 # Additional data
 export load_atlas
+
+# Utilities
+export voxelize, normalized_bincount
 
 
 
@@ -45,8 +47,8 @@ CFOS_DIMS = (378, 354, 320)
 # Includes
 # ===
 
+include("utils.jl")
 include("files.jl")
 include("mouse.jl")
-include("utils.jl")
 
 end

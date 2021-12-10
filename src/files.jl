@@ -2,10 +2,11 @@
 
 
 DIR_DATA = joinpath(@__DIR__, "../data/")
-PATH_TIMESTAMP = joinpath(DIR_DATA, "frameStamps.csv")
-PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
 PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
 PATH_CFOS = joinpath(DIR_DATA, "cfos")
+PATH_FRAMESTAMP = joinpath(DIR_DATA, "framestamps.csv")
+PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
+PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
 
 
 
@@ -17,12 +18,10 @@ Returns a vector `τ` where `τ[i]` is a named tuple `(first, on, off, last)` co
 timestamps for mouse `i`.
 """
 function load_timestamp_data()
-    timestamps = DataFrame(CSV.File(PATH_TIMESTAMP, header=["on", "off"]))
+    timestamps = DataFrame(CSV.File(PATH_FRAMESTAMP, header=["on", "off"]))
 
-    return map(
-        r -> (first=r.on - START_OFFSET, on=r.on, off=r.off, last=r.off + STOP_OFFSET),
-        eachrow(timestamps)
-    )
+    f = r -> (first=r.on - START_OFFSET, on=r.on, off=r.off, last=r.off + STOP_OFFSET)
+    return map(f, eachrow(timestamps))
 end
 
 """
@@ -110,40 +109,6 @@ Returns two dictionaries, indexed by m, the ID of the mouse:
     XYZ:: tuple (x,y,z) corresponding to the x, y, and z coordinates of the cfos points.
     I:: real # corresponding to the intensity at that point 
 """
-
-function filter_cfos_data()
-    ## We only need to run this once on all the data!
-    
-    # Do the points first
-    path_points = joinpath(PATH_CFOS, "points")
-    path_intensities = joinpath(PATH_CFOS, "intensities")
-    println("Filtering the data")
-
-    for fname in cd(readdir, joinpath(PATH_CFOS, path_points))
-        try
-            mstring = split(fname,"_")[1]
-            m = parse(Int, mstring)
-            
-            print(m,"-")
-            
-            fpath_points = joinpath(path_points, fname)
-            fpath_intensities = joinpath(path_intensities, mstring*"_intensity.csv")
-            
-            cfos = DataFrame(CSV.File(fpath_points, header=["x", "y", "z"]))
-            cfos_intensities = DataFrame(CSV.File(fpath_intensities, header=["I"]))
-            cfos.I = cfos_intensities.I
-
-            filter!([:x, :y, :z] => (x, y, z) -> x > 0 && x < CFOS_DIMS[1]
-                                                && y > 0 && y < CFOS_DIMS[2]
-                                                && z > 0 && z < CFOS_DIMS[3], cfos)
-            writepath = joinpath(PATH_CFOS, mstring*"_cfos.csv")
-            CSV.write(writepath, cfos, writeheader=false)
-        catch
-            println(fname, " has no associated intensity")
-        end
-    end
-end
-
 function load_cfos()
     XYZ = Dict()
     I = Dict()
@@ -166,12 +131,12 @@ function load_atlas(cfos_dims=CFOS_DIMS)
     data = atlas.data
 
     if !isnothing(cfos_dims)
-        a1,a2,a3 = size(data)
-        c2,c1,c3 = cfos_dims
+        a1, a2, a3 = size(data)
+        c2, c1, c3 = cfos_dims
 
-        d1 = round.(Int,LinRange(1,a1,c1))
-        d2 = round.(Int,LinRange(1,a2,c2))
-        d3 = round.(Int,LinRange(1,a3,c3))
+        d1 = round.(Int, LinRange(1, a1, c1))
+        d2 = round.(Int, LinRange(1, a2, c2))
+        d3 = round.(Int, LinRange(1, a3, c3))
 
         data = data[d1, d2, d3]
     end

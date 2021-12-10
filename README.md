@@ -1,17 +1,31 @@
 # SerotoninNetworks
 
 
+
+
+
 ## Repository Organization
 
 - `src/` contains source code shared across multiple files.
 - `data/` contains raw data and results.
     - The data directory can either be a true directory inside `SerotoninNetworks/`, or a symbolic link to a directory elsewhere on your machine (this is useful, for example, when you want to exclude files from iCloud).
-    - Raw data should be prefaced with `raw_`. This may include data that is *technically* not raw, e.g., c-fos data that has already been processed by Drew.
-    - Data generated from experiments should be prefaced with `res_`
 - `figures/` contains images from experiments.
 - `dev/`
-- `scripts/`
+- `scripts/` contains preprocessing scripts that need to be run before running analyses.
 - `notebooks/`
+
+
+### Data Files
+
+You'll need the following datafiles to load a mouse
+
+- `data/translator.csv` - This has the mouse to drug mapping.
+- `data/framestamps.csv` - This has data on when the light turns on/off in each experiment.
+- `data/syllables.h5` - [Generated] This has data on the syllable at each time for each mouse.
+- `data/mouse_scalars.h5` - [Generated] This has scalar data, e.g., velocity and position, over time for each mouse.
+- `data/cfos/###_cfos.csv` - [Generated] Each file, e.g., `data/cfos/007_cfos.cvs`, contains information on the c-fos locations and intensities for a given mouse brain.
+
+
 
 
 ## Creating a script or notebook

@@ -2,8 +2,15 @@
 
 
 DIR_DATA = joinpath(@__DIR__, "../data/")
+
+# Drug
 PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
+
+# Fos
 PATH_CFOS = joinpath(DIR_DATA, "cfos")
+PATH_ATLAS = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
+
+# Behavior
 PATH_FRAMESTAMP = joinpath(DIR_DATA, "framestamps.csv")
 PATH_SYLLABLE = joinpath(DIR_DATA, "syllables.h5")
 PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
@@ -123,27 +130,27 @@ function load_cfos()
     return XYZ, I
 end
 
+"""
+    load_atlas(cfos_dims=CFOS_DIMS)
+
+Load the Allen Brain Atlas and subsample it to have resolution `cfos_dims`.
+"""
 function load_atlas(cfos_dims=CFOS_DIMS)
-    # note: the resolution should be at the same resolution as the voxels 
-    # load the brain atlas
-    path_atlas = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
-    atlas = load(path_atlas)
-    data = atlas.data
+    atlas = load(PATH_ATLAS).data
 
-    if !isnothing(cfos_dims)
-        a1, a2, a3 = size(data)
-        c2, c1, c3 = cfos_dims
+    a1, a2, a3 = size(atlas)
+    c2, c1, c3 = cfos_dims
 
-        d1 = round.(Int, LinRange(1, a1, c1))
-        d2 = round.(Int, LinRange(1, a2, c2))
-        d3 = round.(Int, LinRange(1, a3, c3))
+    d1 = round.(Int, LinRange(1, a1, c1))
+    d2 = round.(Int, LinRange(1, a2, c2))
+    d3 = round.(Int, LinRange(1, a3, c3))
 
-        data = data[d1, d2, d3]
-    end
+    atlas = atlas[d1, d2, d3]
 
-    atlas_ids = unique(data)
+    atlas_ids = unique(atlas)
     atlas_labels = Dict(i => ind for (ind, i) in enumerate(atlas_ids))
-    labeled_atlas = map(x -> atlas_labels[x], data);
-
-    return labeled_atlas
+    
+    return map(atlas_labels, atlas)
 end
+
+map(d::Dict, keys::AbstractArray) = map(i -> d[i], keys)

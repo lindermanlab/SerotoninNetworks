@@ -1,4 +1,4 @@
-# Code for storing all the data in a mouse datatype
+# Code for storing all the data in a mouse
 
 Base.@kwdef mutable struct Mouse
     # Labels etc.

@@ -41,6 +41,6 @@ npzwrite(joinpath(DIR, "notebooks/cfos.npz"), voxel_data)
 
 
 # Make atlas
-# atlas = load_atlas(SerotoninNetworks.CFOS_DIMS)
+atlas = load_atlas()
 
-# npzwrite(joinpath(DIR, "notebooks/atlas.npz"), atlas)
+npzwrite(joinpath(DIR, "notebooks/atlas.npz"), atlas)

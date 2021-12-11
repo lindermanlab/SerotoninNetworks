@@ -30,7 +30,9 @@ export load_atlas
 export voxelize, normalized_bincount
 
 # Factorizations
-export projected_gradient_descent, SquareLoss
+export MatrixFactorization, CollectiveFactorization
+export SquareLoss, AbsoluteLoss
+export projected_gradient_descent
 
 
 

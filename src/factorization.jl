@@ -20,69 +20,6 @@ compute(l::AbsoluteLoss, x) = (l.weight / length(x)) * sum(abs, x)
 
 gradient(l::AbsoluteLoss, x) = (l.weight / length(x)) * sign.(x)
 
-"""
-    projected_gradient_descent(X, Y, Z, k)
-
-Fit a joint matrix factorization `X ≈ AB`, `Y ≈ B'D`, and `Z ≈ AC`.
-"""
-function projected_gradient_descent(
-    X, 
-    Y,
-    Z,
-    k::Int;
-    loss_X=SquareLoss(1.0),
-    loss_Y=SquareLoss(1.0),
-    loss_Z=SquareLoss(1.0),
-    η=1.0,
-    num_iters=10
-)
-    get_loss(X, Y, Z) = loss_X(X) + loss_Y(Y) + loss_Z(Z)
-
-    A, B, C, D = initialize_random(X, Y, Z, k)
-    loss_hist = []
-
-    for iter in 1:num_iters
-        # Compute residuals and evaluate loss
-        rX = A*B - X
-        rY = B'*D - Y
-        rZ = A*C - Z
-
-        push!(loss_hist, get_loss(rX, rY, rZ))
-
-        # Compute gradients
-        dA = gradient(loss_X, rX) * B' + gradient(loss_Z, rZ) * C'
-        dB = A' * gradient(loss_X, rX) + D * gradient(loss_Y, rY)'
-        dC = A' * gradient(loss_Z, rZ)
-        dD = B * gradient(loss_Y, rY)
-
-        # Update
-        for (p, dp) in zip([A, B, C, D], [dA, dB, dC, dD])
-            @. p = max(0, p - η*dp)
-        end
-    end
-
-    return A, B, C, D, loss_hist
-end
-
-function initialize_random(X, Y, Z, k)
-    # `X ≈ AB`, `Y ≈ B'D`, and `Z ≈ AC`
-
-    m, s = size(X)
-    s, s_f = size(Y)
-    m, m_f = size(Z)
-
-    A = rand(m, k)
-    B = rand(k, s)
-    C = rand(k, m_f)
-    D = rand(k, s_f)
-
-    return A, B, C, D
-end
-
-
-
-
-
 
 
 
@@ -97,7 +34,49 @@ loss(F::AbstractFactorization, params) = loss(F, params, residual(F, params))
 
 residual(F::AbstractFactorization, params) = predict(F, params) - F.data
 
+
+"""
+    projected_gradient_descent(model::AbstractFactorization; step_size=1.0, num_iters=10)
+"""
+function projected_gradient_descent(
+    model::AbstractFactorization;
+    η=1.0,
+    num_iters=10,
+    params=nothing
+)
+
+    params = isnothing(params) ? initialize_random(model) : params
+    loss_hist = []
+
+    for iter in 1:num_iters
+        # Compute residuals and store loss
+        r = residual(model, params)
+        push!(loss_hist, loss(model, params, r))
+
+        # Compute gradients
+        grads = gradients(model, params, r)
+
+        # Gradient update
+        for (p, dp) in zip(params, grads)
+            @. p = p - η*dp
+        end
+
+        # Projection
+        for p in params
+            @. p = max(0, p)
+        end
+    end
+
+    return params, loss_hist
+end
+
+
+
+
+
+# ===
 # Interface to implement
+# ===
 
 Base.size(F::AbstractFactorization) = error("Please implement.")
 
@@ -116,7 +95,7 @@ gradients(F::AbstractFactorization, params, resids) =
 
 
 """
-    MatrixFactorization(;data, i, loss=SquareLoss(1.0))
+    MatrixFactorization(data, k, loss=SquareLoss(1.0))
 
 Fit a factorization `W * H' ≈ data`.
 """
@@ -125,12 +104,11 @@ mutable struct MatrixFactorization <: AbstractFactorization
     k::Int
     loss::AbstractLoss
 end
-
 MatrixFactorization(data, k; loss=SquareLoss(1.0)) = MatrixFactorization(data, k, loss)
 
 Base.size(M::MatrixFactorization) = ((size(M.data, 1), M.k), (size(M.data, 2), M.k))
 
-predict(F::AbstractFactorization, (W, H)) = W * H'
+predict(F::MatrixFactorization, (W, H)) = W * H'
 
 function gradient(M::MatrixFactorization, i::Int, (W, H), resid)
     # `resid` is of shape (m, n)
@@ -143,6 +121,70 @@ function gradient(M::MatrixFactorization, i::Int, (W, H), resid)
     end
 end
 
+
+
+
+"""
+    MatrixFactorization(data, k, loss=SquareLoss(1.0))
+
+Fit a factorization `W1 ⊗ W2 ⊗ ... ⊗ Wr ≈ data`.
+"""
+mutable struct TensorFactorization <: AbstractFactorization
+    data::Array
+    k::Int
+    loss::AbstractLoss
+end
+TensorFactorization(data, k; loss=SquareLoss(1.0)) = TensorFactorization(data, k, loss)
+
+Base.size(M::TensorFactorization) = Tuple((m, M.k) for m in size(M.data))
+
+# TODO use Tullio, or some tensor library
+function predict(F::TensorFactorization, Ws)
+    X̂ = zeros(size(F.data)...)
+    for ki in 1:F.k
+        for ind in Iterators.product(Base.OneTo.(size(F.data))...)
+            X̂[ind...] += prod([W[j, ki] for (W, j) in zip(Ws, ind)])
+        end
+    end
+    return X̂
+end
+
+# TODO Tullio! or tensor package...
+function gradient(M::TensorFactorization, i::Int, Ws, resid)
+    r = num_modes(M)
+    n, k = size(Ws[i])
+
+    @assert 1 <= i <= r
+
+    dR = gradient(M.loss, resid)
+    other_Ws = Ws[[(1:i-1)..., (i+1:r)...]]
+    ω = c -> prod([other_Ws[i][ci] for (i, ci) in enumerate(Tuple(c))])
+
+    grad = zeros(n, k)
+    for ki in 1:k
+        for j in 1:n
+            dRj = selectdim(dR, i, j)  # Slice ith mode
+            grad[j, ki] = mapreduce(c -> dRj[c] * ω(c), +, CartesianIndices(dRj))
+        end
+    end
+
+    return grad
+end
+
+# What is the gradient for ||a ⊗ b ⊗ c - X ||^2
+# The elementwise loss is 
+#   ∑ (a[i] b[j] c[k] - X[i,j,k])^2
+#
+# And the derivative with respect to a[i] is then 
+#   ∑_{j, k} 2 b[j] c[k] (a[i] b[j] c[k] - X[i, j, k])
+# = 2 ∑_{j, k} b[j] c[k] R[i, j, k]
+# = b' * (2 R[i, :, ;]) * c
+#
+# So the gradient with respect to a is
+# = collapse(2R, b, c)
+# or something like that
+
+# Man, a tensor package would be nice here...
 
 
 
@@ -202,38 +244,3 @@ end
 
 flatten(x) = reduce(vcat, [[xi...] for xi in x])
 
-
-"""
-    projected_gradient_descent(model::AbstractFactorization; step_size=1.0, num_iters=10)
-"""
-function projected_gradient_descent(
-    model::AbstractFactorization;
-    η=1.0,
-    num_iters=10,
-    params=nothing
-)
-
-    params = isnothing(params) ? initialize_random(model) : params
-    loss_hist = []
-
-    for iter in 1:num_iters
-        # Compute residuals and store loss
-        r = residual(model, params)
-        push!(loss_hist, loss(model, params, r))
-
-        # Compute gradients
-        grads = gradients(model, params, r)
-
-        # Gradient update
-        for (p, dp) in zip(params, grads)
-            @. p = p - η*dp
-        end
-
-        # Projection
-        for p in params
-            @. p = max(0, p)
-        end
-    end
-
-    return params, loss_hist
-end

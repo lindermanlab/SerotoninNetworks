@@ -28,7 +28,8 @@ nmf_model = MatrixFactorization(X, k)
 # Fit model with PGD
 params, loss_hist = projected_gradient_descent(nmf_model; η=10.0, num_iters=100)
 
-loss_hist / nmf_model.loss(X)
+@show norm(params[1] * params[2]' - X) / norm(X)
+
 
 
 
@@ -69,3 +70,22 @@ cmf_params, cmf_loss_hist = projected_gradient_descent(cmf_model; η=10.0, num_i
 @show norm(cmf_params[1] * cmf_params[2]' - X) / norm(X)
 @show norm(cmf_params[2] * cmf_params[3]' - Y) / norm(Y)
 @show norm(cmf_params[1] * cmf_params[4]' - Z) / norm(Z)
+
+
+
+
+# ===
+# Tensors
+# === 
+
+# Now let's make a tensor
+XX = rand(m, n, d)  # TODO we need a tensor predict function
+
+# Construct model
+tensor_model = TensorFactorization(XX, k)
+
+# Fit model with PGD
+@time tensor_params, tensor_loss_hist = 
+    projected_gradient_descent(tensor_model; η=10.0, num_iters=10)
+
+tensor_loss_hist

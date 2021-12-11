@@ -34,8 +34,30 @@ params, loss_hist = projected_gradient_descent(nmf_model; η=10.0, num_iters=100
 
 
 # ===
+# Masked Model
+# ===
+println("\n\n\n")
+M = rand(m, n) .< 0.05  # Keep 5% of the data
+println("$(sum(M)) of $(length(M)) entries available.")
+masked_model = MatrixFactorization(M .* X, k, loss=MaskedLoss(SquareLoss(1.0), M))
+
+masked_params, masked_loss_hist = 
+    projected_gradient_descent(masked_model; η=10.0, num_iters=100)
+
+masked_resid = predict(masked_model, masked_params) - X
+
+println("Masked train loss: $(norm(M .* masked_resid) / norm(M .* X))") 
+println("Masked test loss: $(norm((.!M) .* masked_resid) / norm((.!M) .* X))")
+@show norm(masked_params[1] * masked_params[2]' - X) / norm(X)
+
+
+
+
+
+# ===
 # Collective Factorization
 # ===
+println("\n\n\n")
 
 # Generate more data
 # We'll use the matrix `X` generated for the NMF experiment
@@ -74,18 +96,18 @@ cmf_params, cmf_loss_hist = projected_gradient_descent(cmf_model; η=10.0, num_i
 
 
 
-# ===
-# Tensors
-# === 
+# # ===
+# # Tensors
+# # === 
 
-# Now let's make a tensor
-XX = rand(m, n, d)  # TODO we need a tensor predict function
+# # Now let's make a tensor
+# XX = rand(m, n, d)  # TODO we need a tensor predict function
 
-# Construct model
-tensor_model = TensorFactorization(XX, k)
+# # Construct model
+# tensor_model = TensorFactorization(XX, k)
 
-# Fit model with PGD
-@time tensor_params, tensor_loss_hist = 
-    projected_gradient_descent(tensor_model; η=10.0, num_iters=10)
+# # Fit model with PGD
+# @time tensor_params, tensor_loss_hist = 
+#     projected_gradient_descent(tensor_model; η=100.0, num_iters=10)
 
-tensor_loss_hist
+# tensor_loss_hist

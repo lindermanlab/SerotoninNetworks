@@ -20,6 +20,15 @@ compute(l::AbsoluteLoss, x) = (l.weight / length(x)) * sum(abs, x)
 
 gradient(l::AbsoluteLoss, x) = (l.weight / length(x)) * sign.(x)
 
+mutable struct MaskedLoss <: AbstractLoss
+    base_loss
+    mask
+end
+
+compute(l::MaskedLoss, x) = compute(l.base_loss, x .* l.mask) * (length(x) / sum(l.mask))
+
+gradient(l::MaskedLoss, x) = gradient(l.base_loss, x .* l.mask) * (length(x) / sum(l.mask))
+
 
 
 

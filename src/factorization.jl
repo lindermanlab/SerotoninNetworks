@@ -58,6 +58,7 @@ function projected_gradient_descent(
     loss_hist = []
 
     for iter in 1:num_iters
+        print(iter)
         # Compute residuals and store loss
         r = residual(model, params)
         push!(loss_hist, loss(model, params, r))

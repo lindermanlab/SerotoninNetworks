@@ -23,7 +23,7 @@ using TensorCore
 
 # Mouse API
 export Mouse, make_mice
-export get_id, get_drug, get_num_syllables, get_syllables, get_syllable_distribution
+export get_id, get_drug, get_num_syllables, get_syllables, summarize_behaviour, get_cfos
 
 # Additional data
 export load_atlas

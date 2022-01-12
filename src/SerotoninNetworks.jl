@@ -12,6 +12,8 @@ using CSV, HDF5, NRRD
 # Statistics
 using StatsBase: mean
 
+# Tensors
+using TensorCore
 
 
 

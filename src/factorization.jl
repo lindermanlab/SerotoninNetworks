@@ -150,11 +150,18 @@ Base.size(M::TensorFactorization) = Tuple((m, M.k) for m in size(M.data))
 # TODO use Tullio, or some tensor library
 function predict(F::TensorFactorization, Ws)
     X̂ = zeros(size(F.data)...)
+    
+    # for ki in 1:F.k
+    #     for ind in Iterators.product(Base.OneTo.(size(F.data))...)
+    #         X̂[ind...] += prod([W[j, ki] for (W, j) in zip(Ws, ind)])
+    #     end
+    # end
+    # return X̂
+
     for ki in 1:F.k
-        for ind in Iterators.product(Base.OneTo.(size(F.data))...)
-            X̂[ind...] += prod([W[j, ki] for (W, j) in zip(Ws, ind)])
-        end
+        X̂ += tensor_outer(Tuple(w[:, ki] for w in Ws)...)
     end
+
     return X̂
 end
 
@@ -167,17 +174,29 @@ function gradient(M::TensorFactorization, i::Int, Ws, resid)
 
     dR = gradient(M.loss, resid)
     other_Ws = Ws[[(1:i-1)..., (i+1:r)...]]
-    ω = c -> prod([other_Ws[i][ci] for (i, ci) in enumerate(Tuple(c))])
+    # ω = c -> prod([other_Ws[i][ci] for (i, ci) in enumerate(Tuple(c))])
+
+    # grad = zeros(n, k)
+    # for ki in 1:k
+    #     for j in 1:n
+    #         dRj = selectdim(dR, i, j)  # Slice ith mode
+    #         grad[j, ki] = mapreduce(c -> dRj[c] * ω(c), +, CartesianIndices(dRj))
+    #     end
+    # end
 
     grad = zeros(n, k)
     for ki in 1:k
-        for j in 1:n
-            dRj = selectdim(dR, i, j)  # Slice ith mode
-            grad[j, ki] = mapreduce(c -> dRj[c] * ω(c), +, CartesianIndices(dRj))
-        end
     end
 
     return grad
+end
+
+function tensor_outer(ws...)
+    if length(ws) == 2
+        return tensor(ws[1], ws[2])
+    else
+        return tensor(ws[1], tensor_outer(ws[2:end]))
+    end
 end
 
 # What is the gradient for ||a ⊗ b ⊗ c - X ||^2

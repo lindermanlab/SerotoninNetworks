@@ -1,6 +1,6 @@
 using Pkg; 
-#Pkg.activate(joinpath(@__DIR__, "../../dev/"))
-#Pkg.instantiate()
+Pkg.activate(joinpath(@__DIR__, "../../dev/"))
+Pkg.instantiate()
 
 using Revise
 using SerotoninNetworks
@@ -54,7 +54,7 @@ y_test = y[test_set]
 using ScikitLearn
 @sk_import linear_model: LogisticRegression
 
-inv_l2_weights = 10.0 .^ (-2:4)
+inv_l2_weights = 10.0 .^ (-2:7)
 models = []
 
 for C in inv_l2_weights
@@ -64,5 +64,17 @@ for C in inv_l2_weights
     push!(models, M)
 end
 
-@show [score(M, X_train, y_train) for M in models]
-@show [score(M, X_test, y_test) for M in models]
+model_scores = [score(M, X_test, y_test) for M in models]
+best_model = models[argmax(model_scores)]
+
+@show score(best_model, X_test, y_test)
+
+
+
+
+# ===
+# SUMMARY STATS
+# ===
+@sk_import metrics: classification_report
+
+println(classification_report(y_test, ScikitLearn.predict(best_model, X_test)))

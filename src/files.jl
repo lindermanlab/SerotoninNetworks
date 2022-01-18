@@ -19,6 +19,14 @@ PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
 
 
 """
+"""
+function get_all_ids()
+    files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
+    return map(f -> parse(Int, f[1:3]), files)
+end
+
+
+"""
     load_timestamp_data()
 
 Returns a vector `τ` where `τ[i]` is a named tuple `(first, on, off, last)` containing the 

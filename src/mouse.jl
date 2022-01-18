@@ -49,27 +49,27 @@ get_cfos(m::Mouse) = m.cfos
 
 summarize_behaviour(m::Mouse; num_epochs=4) = label_epochs(m, num_epochs)
 
-# """
-#     get_syllable_distribution(m::Mouse, num_epochs::Int=1)
+"""
+    get_syllable_distribution(m::Mouse, num_epochs::Int=1)
 
-# Return the distribution across syllables during each of the `num_epochs` epochs.
-# Each epoch spans the same duration in time.
-# """
-# function get_syllable_distribution(m::Mouse, num_epochs::Int=1)
-#     K = get_num_syllables(m)
+Return the distribution across syllables during each of the `num_epochs` epochs.
+Each epoch spans the same duration in time.
+"""
+function get_syllable_distribution(m::Mouse, num_epochs::Int=1)
+    K = get_num_syllables(m)
 
-#     ΔT = (m.last_frame - m.first_frame) ÷ num_epochs
-#     indices = collect((m.first_frame - 1):ΔT:m.last_frame)
-#     @assert length(indices) == (num_epochs + 1)
-#     slices = [(indices[e]+1):indices[e+1] for e in 1:num_epochs]
+    ΔT = (m.last_frame - m.first_frame) ÷ num_epochs
+    indices = collect((m.first_frame - 1):ΔT:m.last_frame)
+    @assert length(indices) == (num_epochs + 1)
+    slices = [(indices[e]+1):indices[e+1] for e in 1:num_epochs]
 
-#     syllable_distribution = zeros(K, num_epochs)
-#     for (e, slice) in enumerate(slices)
-#         syllable_distribution[:, e] = _normalized_bincount(get_syllables(m)[slice], K)
-#     end
+    syllable_distribution = zeros(K, num_epochs)
+    for (e, slice) in enumerate(slices)
+        syllable_distribution[:, e] = normalized_bincount(get_syllables(m)[slice], K)
+    end
 
-#     return syllable_distribution
-# end
+    return syllable_distribution
+end
 
 function label_epochs(m::Mouse, num_epochs::Int)
 	@assert num_epochs%4==0 #we have 3 base epochs; but the light-on occurs exactly halfway through and the light-off occurs 3/4 of the way through. Thus, we need at least 4 epochs
@@ -125,10 +125,15 @@ function make_mice(
     num_position_bins=3, 
     num_velocity_bins=5, 
     voxel_size=3,
-    verbose=true
+    use_fos=true,
+    verbose=true,
 )
     drugs = load_drug_data()
-    fos = load_cfos(ids, verbose=verbose)
+    if use_fos
+        fos = load_cfos(ids, verbose=verbose)
+    else
+        fos = nothing
+    end
 
     timestamps = load_timestamp_data()
     syllables = load_syllable_data()
@@ -153,9 +158,10 @@ function Mouse(
     num_position_bins,
     num_velocity_bins
 )
-    tm = timestamp_data[id]
-
     try
+        tm = timestamp_data[id]
+        fos = isnothing(cfos_data) ? nothing : voxelize(cfos_data[id]; voxel_size=voxel_size)
+
         Mouse(
             id=id,
             num_syllables=syllable_data[:num_syllables],
@@ -165,7 +171,7 @@ function Mouse(
             position=radii_data[id],
             velocity=velocity_data[id],
             drug=drug_data[id],
-            cfos=voxelize(cfos_data[id]; voxel_size=voxel_size),
+            cfos=fos,
             voxel_size=voxel_size,
             first_frame=tm.first,
             on_frame=tm.on,
@@ -198,7 +204,6 @@ end
 
 function _put_in_bins(data, num_bins::Int)
     full_dataset = reduce(vcat, values(data))
-    data_max = percentile(full_dataset, 90)
     
     bins = nquantile(full_dataset, num_bins)[2:end]
     

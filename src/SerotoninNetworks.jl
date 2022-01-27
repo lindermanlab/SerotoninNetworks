@@ -36,8 +36,6 @@ export SquareLoss, AbsoluteLoss, MaskedLoss
 export projected_gradient_descent
 
 
-
-
 # ===
 # Constants
 # ===

@@ -24,7 +24,7 @@ using Tullio: @tullio
 # Mouse API
 export Mouse, make_mice
 export get_id, get_drug, get_num_syllables, get_syllables
-export summarize_behaviour, get_cfos, get_syllable_distribution, get_behavior_distribution
+export get_cfos, get_syllable_distribution, get_behavior_distribution
 
 # Additional data
 export load_atlas, get_all_ids

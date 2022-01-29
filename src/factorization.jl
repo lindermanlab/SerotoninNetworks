@@ -4,6 +4,9 @@ abstract type AbstractLoss end
 
 (l::AbstractLoss)(x) = compute(l, x)
 
+
+
+
 mutable struct SquareLoss <: AbstractLoss
     weight
 end
@@ -12,6 +15,9 @@ compute(l::SquareLoss, x) = (l.weight / length(x)) * sum(x -> x^2, x)
 
 gradient(l::SquareLoss, x) = 2 * (l.weight / length(x)) * x
 
+
+
+
 mutable struct AbsoluteLoss <: AbstractLoss
     weight
 end
@@ -19,6 +25,9 @@ end
 compute(l::AbsoluteLoss, x) = (l.weight / length(x)) * sum(abs, x)
 
 gradient(l::AbsoluteLoss, x) = (l.weight / length(x)) * sign.(x)
+
+
+
 
 mutable struct MaskedLoss <: AbstractLoss
     base_loss
@@ -44,6 +53,8 @@ loss(F::AbstractFactorization, params) = loss(F, params, residual(F, params))
 residual(F::AbstractFactorization, params) = predict(F, params) - F.data
 
 
+
+
 """
     projected_gradient_descent(model::AbstractFactorization; step_size=1.0, num_iters=10)
 """
@@ -51,24 +62,38 @@ function projected_gradient_descent(
     model::AbstractFactorization;
     η=1.0,
     num_iters=10,
-    params=nothing
+    params=nothing,
+    verbose=false,
+    adaptive_steps=true,
+    step_inc=1.05,
+    step_dec=0.7,
 )
+    TOL = 1e-5
 
     params = isnothing(params) ? initialize_random(model) : params
     loss_hist = []
 
     for iter in 1:num_iters
-        print(iter)
-        # Compute residuals and store loss
+        verbose && print("$iter-")
+        
+        # Compute residuals and loss
         r = residual(model, params)
-        push!(loss_hist, loss(model, params, r))
+        l = loss(model, params, r)
+        push!(loss_hist, l)
+
+        # Update step size
+        if (iter >= 2) && (loss_hist[end] < (1 - TOL) * loss_hist[end-1])
+            η *= step_inc
+        else
+            η *= step_dec
+        end
 
         # Compute gradients
         grads = gradients(model, params, r)
 
         # Gradient update
         for (p, dp) in zip(params, grads)
-            @. p = p - η*dp
+            @. p = p - η*(dp / (norm(dp) + TOL))
         end
 
         # Projection
@@ -76,6 +101,8 @@ function projected_gradient_descent(
             @. p = max(0, p)
         end
     end
+
+    verbose && print("\n")
 
     return params, loss_hist
 end
@@ -137,7 +164,7 @@ end
 """
     MatrixFactorization(data, k, loss=SquareLoss(1.0))
 
-Fit a factorization `W1 ⊗ W2 ⊗ ... ⊗ Wr ≈ data`.
+Fit a five tensor factorization `W1 ⊗ W2 ⊗ ... ⊗ W5 ≈ data`.
 """
 mutable struct TensorFactorization <: AbstractFactorization
     data::Array
@@ -148,72 +175,41 @@ TensorFactorization(data, k; loss=SquareLoss(1.0)) = TensorFactorization(data, k
 
 Base.size(M::TensorFactorization) = Tuple((m, M.k) for m in size(M.data))
 
-# TODO use Tullio, or some tensor library
 function predict(F::TensorFactorization, Ws)
-    X̂ = zeros(size(F.data)...)
-    
-    # for ki in 1:F.k
-    #     for ind in Iterators.product(Base.OneTo.(size(F.data))...)
-    #         X̂[ind...] += prod([W[j, ki] for (W, j) in zip(Ws, ind)])
-    #     end
-    # end
-    # return X̂
+    A, B, C, D, E = _unpack(F, Ws)
 
-    for ki in 1:F.k
-        X̂ += tensor_outer(Tuple(w[:, ki] for w in Ws)...)
-    end
-
-    return X̂
+    return @tullio X̂[a, b, c, d, e] := A[a, k] * B[b, k] * C[c, k] * D[d, k] * E[e, k]
 end
 
-# TODO Tullio! or tensor package...
 function gradient(M::TensorFactorization, i::Int, Ws, resid)
-    r = num_modes(M)
-    n, k = size(Ws[i])
+    A, B, C, D, E = _unpack(M, Ws)
+    dL = gradient(M.loss, resid)
 
-    @assert 1 <= i <= r
-
-    dR = gradient(M.loss, resid)
-    other_Ws = Ws[[(1:i-1)..., (i+1:r)...]]
-    # ω = c -> prod([other_Ws[i][ci] for (i, ci) in enumerate(Tuple(c))])
-
-    # grad = zeros(n, k)
-    # for ki in 1:k
-    #     for j in 1:n
-    #         dRj = selectdim(dR, i, j)  # Slice ith mode
-    #         grad[j, ki] = mapreduce(c -> dRj[c] * ω(c), +, CartesianIndices(dRj))
-    #     end
-    # end
-
-    grad = zeros(n, k)
-    for ki in 1:k
+    # TODO: Learn how to programatically create Julia expressions
+    if i == 1
+        @tullio grad[a, k] := dL[a, b, c, d, e] * B[b, k] * C[c, k] * D[d, k] * E[e, k]
+    elseif i == 2
+        @tullio grad[b, k] := dL[a, b, c, d, e] * A[a, k] * C[c, k] * D[d, k] * E[e, k]
+    elseif i == 3
+        @tullio grad[c, k] := dL[a, b, c, d, e] * A[a, k] * B[b, k] * D[d, k] * E[e, k]
+    elseif i == 4
+        @tullio grad[d, k] := dL[a, b, c, d, e] * A[a, k] * B[b, k] * C[c, k] * E[e, k]
+    elseif i == 5
+        @tullio grad[e, k] := dL[a, b, c, d, e] * A[a, k] * B[b, k] * C[c, k] * D[d, k]
+    else
+        error("`TensorFactorization` has at most five parameters.")
     end
 
     return grad
 end
 
-function tensor_outer(ws...)
-    if length(ws) == 2
-        return tensor(ws[1], ws[2])
-    else
-        return tensor(ws[1], tensor_outer(ws[2:end]))
-    end
+function _unpack(F::TensorFactorization, Ws)
+    k = size(Ws[1], 2)
+    return (Ws..., [ones(1, k) for _ in (length(Ws)+1):5]...)
 end
 
-# What is the gradient for ||a ⊗ b ⊗ c - X ||^2
-# The elementwise loss is 
-#   ∑ (a[i] b[j] c[k] - X[i,j,k])^2
-#
-# And the derivative with respect to a[i] is then 
-#   ∑_{j, k} 2 b[j] c[k] (a[i] b[j] c[k] - X[i, j, k])
-# = 2 ∑_{j, k} b[j] c[k] R[i, j, k]
-# = b' * (2 R[i, :, ;]) * c
-#
-# So the gradient with respect to a is
-# = collapse(2R, b, c)
-# or something like that
 
-# Man, a tensor package would be nice here...
+
 
 
 

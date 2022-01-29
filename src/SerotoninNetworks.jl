@@ -11,7 +11,10 @@ using CSV, HDF5, NRRD
 
 # Statistics
 using StatsBase: mean, nquantile
+using LinearAlgebra: norm
 
+# Tensors
+using Tullio: @tullio
 
 
 # ===

@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.17.2
+# v0.17.7
 
 using Markdown
 using InteractiveUtils
@@ -29,19 +29,63 @@ md"""
 
 # ╔═╡ b1dd8bf8-78f2-4119-83ea-063a209f5147
 begin
-	data = Dict()
-	for f in readdir("./results")
-		data[f[1:end-4]] = JLD.load("./results/$(f)")
+	_data = Dict()
+	for f in filter(s -> occursin("regression", s), readdir("results"))
+		a = f[12:end-4]
+		_data[a] = JLD.load("results/$f")
 	end
 end
+
+# ╔═╡ df197adf-3aca-4b46-a432-153b0766e7ad
+_algs = sort(collect(keys(_data)))
+
+# ╔═╡ b1586c5d-7030-45ce-a2ca-602ae14e91fb
+begin
+	scores = Dict()
+	factor_types = Set()
+	
+	for a in _algs
+		if startswith(a, "factor")
+			(_, d, k) = split(a, "_")
+			scores[(d, k)] = mean(mean(_data[a]["fscores"]))
+			push!(factor_types, d)
+		end
+	end
+end
+
+# ╔═╡ a94666b4-fdca-4fb6-a2bd-1aaacc831b0a
+begin
+	best_scores = Dict()
+	for d in factor_types
+		best_scores[d] = maximum([v for (k, v) in scores if k[1] == d])
+	end
+end
+
+# ╔═╡ fb2b5108-0f3e-4467-9280-398109a052dd
+scores
+
+# ╔═╡ 70311b04-6704-4875-be0d-852a208ca028
+begin
+	data = Dict()
+	for (a, v) in _data
+		if startswith(a, "factor")
+			(_, d, k) = split(a, "_")
+			if best_scores[d] == scores[(d, k)]
+				data["z$(d)$(k)"] = v
+			end
+		else
+			data[a] = v
+		end
+	end
+end
+
+# ╔═╡ 6d10f774-a274-46b2-a9a2-5021d3f2374c
+algs = sort(collect(keys(data)))
 
 # ╔═╡ 7b4413d9-5a04-4ae0-9add-52d066c0d2aa
 md"""
 ## Make F1 score distributions
 """
-
-# ╔═╡ 0da75ecf-a6af-4650-992b-38e1c1b640eb
-algs = ["pos", "vel", "pv", "moseq", "epoch"]
 
 # ╔═╡ 31284f6f-83d9-4f55-9638-2888af1f9227
 figure_f1_scores = let
@@ -51,7 +95,7 @@ figure_f1_scores = let
 	@show bw
 
 	# Set up figure
-	f = Figure(resolution=(700, 300), fontsize=10)
+	f = Figure(resolution=(900, 300), fontsize=10)
 	ax = Axis(f[1, 1], xgridvisible=false, ygridvisible=false)
 
 	# Make boxplots
@@ -683,7 +727,7 @@ uuid = "38a345b3-de98-5d2b-a5d3-14cd9215e700"
 version = "2.36.0+0"
 
 [[LinearAlgebra]]
-deps = ["Libdl"]
+deps = ["Libdl", "libblastrampoline_jll"]
 uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [[LogExpFunctions]]
@@ -791,6 +835,10 @@ deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "887579a3eb005446d514ab7aeac5d1d027658b8f"
 uuid = "e7412a2a-1a6e-54c0-be00-318e2571c051"
 version = "1.3.5+1"
+
+[[OpenBLAS_jll]]
+deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
+uuid = "4536629a-c528-5b80-bd46-f80d51c5b363"
 
 [[OpenEXR]]
 deps = ["Colors", "FileIO", "OpenEXR_jll"]
@@ -933,7 +981,7 @@ deps = ["InteractiveUtils", "Markdown", "Sockets", "Unicode"]
 uuid = "3fa0cd96-eef1-5676-8a61-b3b8758bbffb"
 
 [[Random]]
-deps = ["Serialization"]
+deps = ["SHA", "Serialization"]
 uuid = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 
 [[Ratios]]
@@ -1227,6 +1275,10 @@ git-tree-sha1 = "5982a94fcba20f02f42ace44b9894ee2b140fe47"
 uuid = "0ac62f75-1d6f-5e53-bd7c-93b484bb37c0"
 version = "0.15.1+0"
 
+[[libblastrampoline_jll]]
+deps = ["Artifacts", "Libdl", "OpenBLAS_jll"]
+uuid = "8e850b90-86db-534c-a0d3-1478176c7d93"
+
 [[libfdk_aac_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "daacc84a041563f965be61859a36e17c4e4fcd55"
@@ -1281,8 +1333,13 @@ version = "3.5.0+0"
 # ╠═780ffbd4-623d-4f27-b14e-5bc7264f4e0e
 # ╟─52a27a02-8e14-44c8-9f9c-9f067955778f
 # ╠═b1dd8bf8-78f2-4119-83ea-063a209f5147
+# ╠═df197adf-3aca-4b46-a432-153b0766e7ad
+# ╠═b1586c5d-7030-45ce-a2ca-602ae14e91fb
+# ╠═a94666b4-fdca-4fb6-a2bd-1aaacc831b0a
+# ╠═fb2b5108-0f3e-4467-9280-398109a052dd
+# ╠═70311b04-6704-4875-be0d-852a208ca028
+# ╠═6d10f774-a274-46b2-a9a2-5021d3f2374c
 # ╟─7b4413d9-5a04-4ae0-9add-52d066c0d2aa
-# ╠═0da75ecf-a6af-4650-992b-38e1c1b640eb
 # ╠═31284f6f-83d9-4f55-9638-2888af1f9227
 # ╠═1a86246b-53cd-4fcf-b136-024d94f7225d
 # ╠═a965db50-bfa8-41ca-8410-7af44ec1453d

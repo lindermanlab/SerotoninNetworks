@@ -15,7 +15,7 @@ using ScikitLearn.GridSearch: GridSearchCV
 
 NUM_FOLDS = 10
 NUM_SEEDS = 50
-LOG_INV_L2_WEIGHTS = -2:8
+LOG_INV_L2_WEIGHTS = -10:10
 NUM_SCALAR_BINS = 50
 
 RESULTS_PATH = joinpath(@__DIR__, "results")
@@ -52,7 +52,7 @@ function score_drug_classifier(
     num_seeds=NUM_SEEDS, 
     log_inv_l2_weights=LOG_INV_L2_WEIGHTS
 )
-    model_kwargs = (multi_class="ovr", solver="liblinear", max_iter=500)
+    model_kwargs = (multi_class="ovr", solver="liblinear", max_iter=1000)
     base_model = LogisticRegression(; model_kwargs...)
 
     fscores = Array{Any}(undef, num_folds, num_seeds)

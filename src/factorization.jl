@@ -4,6 +4,12 @@ abstract type AbstractLoss end
 
 (l::AbstractLoss)(x) = compute(l, x)
 
+function gradient(l::AbstractLoss, x)
+    dx = similar(x)
+    gradient!(l, dx, x)
+    return dx
+end
+
 
 
 
@@ -13,7 +19,10 @@ end
 
 compute(l::SquareLoss, x) = (l.weight / length(x)) * sum(x -> x^2, x)
 
-gradient(l::SquareLoss, x) = 2 * (l.weight / length(x)) * x
+function gradient!(l::SquareLoss, dx, x)
+    @. dx = 2 * (l.weight / length(x)) * x
+    return dx
+end
 
 
 
@@ -24,7 +33,10 @@ end
 
 compute(l::AbsoluteLoss, x) = (l.weight / length(x)) * sum(abs, x)
 
-gradient(l::AbsoluteLoss, x) = (l.weight / length(x)) * sign.(x)
+function gradient!(l::AbsoluteLoss, dx, x)
+    @. dx = (l.weight / length(x)) * sign(x)
+    return dx
+end
 
 
 
@@ -36,7 +48,11 @@ end
 
 compute(l::MaskedLoss, x) = compute(l.base_loss, x .* l.mask) * (length(x) / sum(l.mask))
 
-gradient(l::MaskedLoss, x) = gradient(l.base_loss, x .* l.mask) * (length(x) / sum(l.mask))
+function gradient(l::MaskedLoss, dx, x)
+    gradient!(l.base_loss, x .* l.mask)
+    @. dx = (length(x) / sum(l.mask)) * dx
+    return dx
+end
 
 
 
@@ -45,12 +61,28 @@ abstract type AbstractFactorization end
 
 num_modes(F::AbstractFactorization) = length(size(F))
 
-initialize_random(F::AbstractFactorization) = Tuple(rand(dims...) for dims in size(F))
+function initialize_random(F::AbstractFactorization)
+    params = Tuple(rand(eltype(F.data), dims...) for dims in size(F))
+
+    ω = norm(F.data) / norm(predict(F, params))
+    z = length(params)
+
+    # Reweight
+    params = Tuple(p * ω^Float32(1/z) for p in params)
+
+    return params
+end
 
 loss(F::AbstractFactorization, params, resid) = F.loss(resid)
 loss(F::AbstractFactorization, params) = loss(F, params, residual(F, params))
 
 residual(F::AbstractFactorization, params) = predict(F, params) - F.data
+
+function residual!(F::AbstractFactorization, R, params)
+    predict!(F, R, params)
+    @. R -= F.data
+    return R
+end
 
 
 
@@ -60,24 +92,28 @@ residual(F::AbstractFactorization, params) = predict(F, params) - F.data
 """
 function projected_gradient_descent(
     model::AbstractFactorization;
-    η=1.0,
+    η=Float32(1.0),
     num_iters=10,
     params=nothing,
     verbose=false,
     adaptive_steps=true,
-    step_inc=1.05,
-    step_dec=0.7,
+    step_inc=Float32(1.05),
+    step_dec=Float32(0.7),
 )
-    TOL = 1e-5
+    TOL = Float32(1e-5)
 
     params = isnothing(params) ? initialize_random(model) : params
     loss_hist = []
 
+    # Cache
+    r = similar(model.data)
+    dr = similar(model.data)
+
     for iter in 1:num_iters
         verbose && print("$iter-")
-        
+
         # Compute residuals and loss
-        r = residual(model, params)
+        r = residual!(model, r, params)
         l = loss(model, params, r)
         push!(loss_hist, l)
 
@@ -89,7 +125,8 @@ function projected_gradient_descent(
         end
 
         # Compute gradients
-        grads = gradients(model, params, r)
+        # Note: this overwrites `dr`
+        grads = gradients(model, params, r, dr)
 
         # Gradient update
         for (p, dp) in zip(params, grads)
@@ -119,14 +156,18 @@ Base.size(F::AbstractFactorization) = error("Please implement.")
 
 predict(F::AbstractFactorization, params) = error("Please implement")
 
-gradient(F::AbstractFactorization, i::Int, params, resids) = error("Please implement.")
+gradient(F::AbstractFactorization, i::Int, params, resids, dR) = error("Please implement.")
 
 # Optionally override
 
 # You may want to override this if there's a faster way to compute 
 # multiple gradients at once
-gradients(F::AbstractFactorization, params, resids) = 
-    Tuple(gradient(F, i, params, resids) for i in 1:num_modes(F))
+gradients(F::AbstractFactorization, params, resids, dR) = 
+    Tuple(gradient(F, i, params, resids, dR) for i in 1:num_modes(F))
+
+function predict!(F::AbstractFactorization, x, params)
+    x .= predict(F, params)
+end
 
 
 
@@ -145,14 +186,21 @@ MatrixFactorization(data, k; loss=SquareLoss(1.0)) = MatrixFactorization(data, k
 
 Base.size(M::MatrixFactorization) = ((size(M.data, 1), M.k), (size(M.data, 2), M.k))
 
+function predict!(F::MatrixFactorization, X, (W, H))
+    mul!(X, W, transpose(H))
+    return X
+end
+
 predict(F::MatrixFactorization, (W, H)) = W * H'
 
-function gradient(M::MatrixFactorization, i::Int, (W, H), resid)
+function gradient(M::MatrixFactorization, i::Int, (W, H), resid, dR)
+    gradient!(M.loss, dR, resid)
+    
     # `resid` is of shape (m, n)
     if i == 1  # Gradient with respect to W, size (m, k)
-        return gradient(M.loss, resid) * H
+        return dR * H
     elseif i == 2  # Gradient with respect to H, size (n, k)
-        return gradient(M.loss, resid)' * W
+        return dR' * W
     else
         error("`MatrixFactorization` only has two parameters.")
     end
@@ -181,9 +229,9 @@ function predict(F::TensorFactorization, Ws)
     return @tullio X̂[a, b, c, d, e] := A[a, k] * B[b, k] * C[c, k] * D[d, k] * E[e, k]
 end
 
-function gradient(M::TensorFactorization, i::Int, Ws, resid)
+function gradient(M::TensorFactorization, i::Int, Ws, resid, dR)
     A, B, C, D, E = _unpack(M, Ws)
-    dL = gradient(M.loss, resid)
+    dL = gradient!(M.loss, dR, resid)
 
     # TODO: Learn how to programatically create Julia expressions
     if i == 1
@@ -250,7 +298,7 @@ end
 predict(F::CollectiveFactorization, params) = 
     [predict(m, params[d]) for (m, d) in zip(F.models, F.dims)]
 
-function gradient(M::CollectiveFactorization, i::Int, params, resids)
+function gradient(M::CollectiveFactorization, i::Int, params, resids, dR)
     grad = zeros(size(M)[i]...)
 
     for model_ind in 1:length(M.models)
@@ -259,7 +307,7 @@ function gradient(M::CollectiveFactorization, i::Int, params, resids)
 
         for (ii, sub_id) in enumerate(subfactor_ids)
             if sub_id == i
-                grad += gradient(m, ii, params[subfactor_ids], resids[model_ind])
+                grad += gradient(m, ii, params[subfactor_ids], resids[model_ind], dR)
             end
         end
     end

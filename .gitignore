@@ -1,6 +1,7 @@
 # Ignore image and data directories
 figures/
 data/
+data
 
 # Ignore cache folders
 .ipynb_checkpoints

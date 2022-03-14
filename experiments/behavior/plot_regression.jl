@@ -16,6 +16,11 @@ using ColorSchemes
 # ╔═╡ ef81fe88-635f-479a-aff3-311729e3ed11
 using StatsBase: mean
 
+# ╔═╡ 71a2440b-b3cb-4ad6-b77d-c8a52182a368
+# [ ] Sweep number of features
+# [ ] Use spatial regularization on FOS
+# [ ] Spatial regularized should be a convolution
+
 # ╔═╡ 5963d31c-008f-4370-a4d3-f6b68c31c4f5
 NUM_DRUGS = 10
 
@@ -89,7 +94,6 @@ md"""
 
 # ╔═╡ 31284f6f-83d9-4f55-9638-2888af1f9227
 figure_f1_scores = let
-
 	dw = 0.6
 	bw = dw * (1/length(data))
 	@show bw
@@ -1325,6 +1329,7 @@ version = "3.5.0+0"
 """
 
 # ╔═╡ Cell order:
+# ╠═71a2440b-b3cb-4ad6-b77d-c8a52182a368
 # ╠═2346394d-d267-4b20-aeb5-04a7932ce1f5
 # ╠═07517e5a-a97b-43a6-9d65-e4b7d4ad1580
 # ╠═8c0c4534-35b5-4cbd-92b5-bab64f28f99b

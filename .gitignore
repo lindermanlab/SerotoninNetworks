@@ -2,6 +2,7 @@
 figures/
 data/
 data
+*results/
 
 # Ignore cache folders
 .ipynb_checkpoints

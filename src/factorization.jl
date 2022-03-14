@@ -48,9 +48,9 @@ end
 
 compute(l::MaskedLoss, x) = compute(l.base_loss, x .* l.mask) * (length(x) / sum(l.mask))
 
-function gradient(l::MaskedLoss, dx, x)
-    gradient!(l.base_loss, x .* l.mask)
-    @. dx = (length(x) / sum(l.mask)) * dx
+function gradient!(l::MaskedLoss, dx, x)
+    @. dx = x * l.mask
+    gradient!(l.base_loss, dx, dx)
     return dx
 end
 
@@ -62,7 +62,7 @@ abstract type AbstractFactorization end
 num_modes(F::AbstractFactorization) = length(size(F))
 
 function initialize_random(F::AbstractFactorization)
-    params = Tuple(rand(eltype(F.data), dims...) for dims in size(F))
+    params = Tuple(randn(eltype(F.data), dims...) for dims in size(F))
 
     ω = norm(F.data) / norm(predict(F, params))
     z = length(params)
@@ -99,10 +99,19 @@ function projected_gradient_descent(
     adaptive_steps=true,
     step_inc=Float32(1.05),
     step_dec=Float32(0.7),
+    λ2=0f0,
+    lower=1f-5,
 )
-    TOL = Float32(1e-5)
+    TOL = 1f-5
 
     params = isnothing(params) ? initialize_random(model) : params
+    lower = typeof(lower) <: Real ? Tuple(lower for _ in params) : lower
+
+    # Project initialization
+    for (l, p) in zip(lower, params)
+        @. p = max(p, l)
+    end
+
     loss_hist = []
 
     # Cache
@@ -130,12 +139,15 @@ function projected_gradient_descent(
 
         # Gradient update
         for (p, dp) in zip(params, grads)
+            # Apply L2 regularization
+            @. dp += λ2 * p
+
             @. p = p - η*(dp / (norm(dp) + TOL))
         end
 
         # Projection
-        for p in params
-            @. p = max(0, p)
+        for (l, p) in zip(lower, params)
+            @. p = max(p, l)
         end
     end
 

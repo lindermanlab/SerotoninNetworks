@@ -18,6 +18,7 @@ Base.@kwdef mutable struct Mouse
     # Cfos data
     voxel_size::Int
     cfos
+    cfos_by_region
 
     # Epoch data
     first_frame
@@ -128,7 +129,8 @@ function make_mice(
     verbose=true
 )
     drugs = load_drug_data()
-    fos = load_cfos(ids, verbose=verbose)
+    fos, fos_R = load_cfos(ids, verbose=verbose)
+    @show fos_R
 
     timestamps = load_timestamp_data()
     syllables = load_syllable_data()
@@ -137,7 +139,7 @@ function make_mice(
     radii = _put_in_bins(radii, _make_radii_bins(radii, num_position_bins))
     velocities = _put_in_bins(velocities, num_velocity_bins)
 
-    f = i -> Mouse(i, drugs, fos, timestamps, syllables, radii, velocities, voxel_size, num_position_bins, num_velocity_bins)
+    f = i -> Mouse(i, drugs, fos, fos_R, timestamps, syllables, radii, velocities, voxel_size, num_position_bins, num_velocity_bins)
     return map(f, ids) 
 end
 
@@ -145,6 +147,7 @@ function Mouse(
     id::Int, 
     drug_data,
     cfos_data,
+    cfos_region_data,
     timestamp_data, 
     syllable_data, 
     radii_data, 
@@ -166,6 +169,7 @@ function Mouse(
             velocity=velocity_data[id],
             drug=drug_data[id],
             cfos=voxelize(cfos_data[id]; voxel_size=voxel_size),
+            cfos_by_region=cfos_region_data[id],
             voxel_size=voxel_size,
             first_frame=tm.first,
             on_frame=tm.on,

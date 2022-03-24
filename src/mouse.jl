@@ -201,8 +201,11 @@ function _make_radii_bins(radii, num_bins)
 end
 
 function _put_in_bins(data, num_bins::Int)
-    data_max = reduce(maximum ∘ vcat, values(data))
-    bins = LinRange(0, data_max, num_bins+1)[2:end]
+    full_dataset = reduce(vcat, values(data))
+    data_max = percentile(full_dataset, 90)
+    
+    bins = nquantile(full_dataset, num_bins)[2:end]
+    
     return _put_in_bins(data, bins)
 end
 function _put_in_bins(data, bins)

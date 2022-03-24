@@ -1,5 +1,5 @@
 using Pkg; 
-Pkg.activate(".")
+Pkg.activate(@__DIR__)
 # Pkg.instantiate()
 using Random
 using LinearAlgebra: norm

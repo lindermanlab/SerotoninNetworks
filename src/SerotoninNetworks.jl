@@ -10,8 +10,7 @@ using FileIO
 using CSV, HDF5, NRRD
 
 # Statistics
-using StatsBase: mean
-
+using StatsBase: mean, nquantile
 
 
 

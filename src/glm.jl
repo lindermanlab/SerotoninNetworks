@@ -77,6 +77,11 @@ function model(mice;family=nothing,θ=1)
     elseif family=="Normal"
         f = Normal()
         l = IdentityLink()
+    elseif family=="LogNormal"
+        # Add 1 to each of the points and take the log 
+        y = log.(y .+ 1)
+        f = Normal()
+        l = IdentityLink()
     elseif family=="Poisson"
         f = Poisson()
         l = LogLink()

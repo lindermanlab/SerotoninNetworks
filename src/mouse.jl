@@ -157,7 +157,7 @@ function Mouse(
             last_frame=tm.last,
         )
     catch
-        println("Mouse ", id, " does not have full data suite")
+        @warn "Mouse $id does not have full data suite"
     end 
 end
 

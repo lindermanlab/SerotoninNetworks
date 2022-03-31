@@ -18,7 +18,7 @@ end
 using LinearAlgebra
 
 # ╔═╡ 9634876d-e608-453c-806d-1fed7b901aa8
-using StatsBase: mean
+using StatsBase: mean, median
 
 # ╔═╡ 958f5664-a00f-11ec-3fd3-bb3baffd5581
 using BSON
@@ -39,21 +39,13 @@ using FileIO
 md"""
 **Meeting Questions**
 
-- Explain data transforms (smoothing + log + saline demean)
-- W or H: which should be nonnegative
-- L1 loss---log Laplace distribution
-- Drew: help me display these heatmaps properly
-
 **TODO**
 - [X] Plot for single z-slice
-- [ ] Incorporate Allen brain atlas
-- [ ] Plot fos distribution for each drug group
-
-- [ ] Try L1 loss?
-- [ ] Add L1 regularization to W?
-- [ ] Different regularization for each factor
-
-- [ ] Save animations (Drew)
+- [X] Add L1 regularization to W?
+- [X] Different regularization for each factor
+- [X] Plot fos distribution for each drug group
+- [X] Load new Fos data
+- [ ] Make TIFF stacks
 """
 
 # ╔═╡ e96bffc8-7cb1-43a4-974c-bce6ed855396
@@ -95,13 +87,10 @@ drug_labels = ["2A", "2AC", "2C", "2A", "2C", "1A", "1B", "1A", "1B", "S"]
 drug_order = sortperm(drugs)
 
 # ╔═╡ 6d0aaf9a-d60f-4be4-b467-3a943255f024
-dims = params.dims
+dims = params.dims[[2, 1, 3]]
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
-_atlas = reshape(
-	load(ATLAS_PATH).data[1:15:end, 1:15:end, 1:15:end],
-	dims...	
-);
+_atlas = load(ATLAS_PATH).data[1:15:end, 1:15:end, 1:15:end];
 
 # ╔═╡ 7cbc9d20-db40-4430-8629-d9518034cf19
 brain_regions = unique(_atlas)
@@ -123,15 +112,20 @@ md"""
 ## Plot data
 """
 
+# ╔═╡ 69c5b395-ae0d-4cfe-876e-f082e2c8a89b
+histogram_drugs = [10]
+
 # ╔═╡ 8b3d9bc9-83b3-4c67-9132-d425614f9529
 let
 	f = Figure(resolution=(600, 300))
 	ax = Axis(f[1, 1])
-	density!(ax, reshape(X, :), npoints=50, 
+	hist!(ax, reshape(X[map(d -> d ∈ histogram_drugs, drugs), :], :),
+		bins=50,
 		color=(:slategray, 0.4), strokecolor=:black, 
-		strokewidth=3, 
+		strokewidth=2, 
 		strokearound=true
 	)
+	ax.title = "Fos intensity distribution for drugs $(histogram_drugs)"
 
 	f
 end
@@ -199,7 +193,7 @@ Hk = reshape(H[:, k], dims...) / maximum(abs, H[:, k]);
 @bind z PlutoUI.Slider(1:maximum(dims[2]); show_value=true)
 
 # ╔═╡ e473a50f-518e-4e90-a12a-d2627348cfda
-# heatmap(atlas[:, z, :], colormap=:tab20)
+heatmap(atlas[:, z, end:-1:1], colormap=:tab20)
 
 # ╔═╡ be2186db-92e1-45b8-b842-d10632ea2fd7
 let
@@ -218,10 +212,16 @@ let
 	# Factor plot
 	axR = Axis(fig[1, 3])
 	hidedecorations!(axR, ticks=false, ticklabels=false)
-	factor_weights = [mean(W[drugs .== d, k]) for d in drug_ids]
+	factor_weights = [median(W[drugs .== d, k]) for d in drug_ids]
 
-	boxplot!(axR, drugs, W[:, k] .- factor_weights[10], show_outliers=false,
-		colormap=:Spectral_10, color=drug_colors[drugs], whiskerwidth=:match)
+	boxplot!(axR, drugs, W[:, k] .- factor_weights[10], 
+		show_outliers=false, 
+		color=[(c, 0.1) for c in drug_colors[drugs]], 
+		whiskerwidth=1,
+		strokewidth=3,
+		show_median=true,
+		range=1,
+	)
 	axR.xticks = 1:10
 	axR.yticks = [-10]
 	axR.xtickformat = xs -> drug_labels
@@ -1512,6 +1512,7 @@ version = "3.5.0+0"
 # ╠═98ff25bc-d799-4092-a7f5-caf281241f76
 # ╠═c7be152f-db8c-4542-ac64-ed997838869d
 # ╟─e7bcc23c-dc22-4c72-ba16-57c2181c51bf
+# ╠═69c5b395-ae0d-4cfe-876e-f082e2c8a89b
 # ╠═8b3d9bc9-83b3-4c67-9132-d425614f9529
 # ╟─8cc3ff32-4b88-43e3-b78a-c97603921fce
 # ╠═b490c600-5f64-46a4-a426-7f2a503b7c27

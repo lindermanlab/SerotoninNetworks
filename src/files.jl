@@ -21,7 +21,7 @@ PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
 """
 """
 function get_all_ids()
-    files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
+    files = filter(f -> endswith(f, "_cat_pts.csv"), readdir(PATH_CFOS))
     return map(f -> parse(Int, f[1:3]), files)
 end
 
@@ -112,7 +112,7 @@ function load_cfos(mice=:all; verbose=false)
     C = Dict()
 
     # Filter filenames, just in case another file is lurking around in that folder
-    cfos_files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
+    cfos_files = filter(f -> endswith(f, "_cat_pts.csv"), readdir(PATH_CFOS))
     if mice != :all
         cfos_files = filter(f -> parse(Int, f[1:3]) in mice, cfos_files)
     end
@@ -120,7 +120,7 @@ function load_cfos(mice=:all; verbose=false)
     for f in cfos_files
         verbose && println("Loading mouse $(f[1:3])")
         m = parse(Int, f[1:3])
-        C[m] = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i]))
+        C[m] = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i, :a]))
     end
 
     return C

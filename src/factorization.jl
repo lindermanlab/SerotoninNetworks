@@ -99,13 +99,18 @@ function projected_gradient_descent(
     adaptive_steps=true,
     step_inc=Float32(1.05),
     step_dec=Float32(0.7),
+    λ1=0f0,
     λ2=0f0,
     lower=1f-5,
 )
     TOL = 1f-5
 
+    tupelize(x) = typeof(x) <: Real ? Tuple(x for _ in params) : x
+
     params = isnothing(params) ? initialize_random(model) : params
-    lower = typeof(lower) <: Real ? Tuple(lower for _ in params) : lower
+    lower = tupelize(lower)
+    λ1 = tupelize(λ1)
+    λ2 = tupelize(λ2)
 
     # Project initialization
     for (l, p) in zip(lower, params)
@@ -138,10 +143,10 @@ function projected_gradient_descent(
         grads = gradients(model, params, r, dr)
 
         # Gradient update
-        for (p, dp) in zip(params, grads)
-            # Apply L2 regularization
-            @. dp += λ2 * p
-
+        for (p, dp, λ1p, λ2p) in zip(params, grads, λ1, λ2)
+            # Apply L2/L1 regularization
+            @. dp += λ2p * p
+            @. dp += λ1p * sign.(p)
             @. p = p - η*(dp / (norm(dp) + TOL))
         end
 

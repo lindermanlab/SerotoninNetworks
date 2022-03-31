@@ -16,4 +16,4 @@ ids = [m.id for m in mice]
 
 
 # Save
-bson(FOS_DATA, X=fos, drugs=drugs, dims=dims, ids=ids)
+bson(FOS_DATA, X=fos, drugs=drugs, dims=fos_dims, ids=ids)

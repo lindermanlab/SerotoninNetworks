@@ -45,7 +45,7 @@ export projected_gradient_descent
 
 START_OFFSET = 54000
 STOP_OFFSET = 27000
-CFOS_DIMS = (378, 354, 320)
+CFOS_DIMS = (354, 378, 320)
 
 
 

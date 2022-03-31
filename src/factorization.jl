@@ -229,7 +229,11 @@ end
 """
     MatrixFactorization(data, k, loss=SquareLoss(1.0))
 
+<<<<<<< HEAD
 Fit a five tensor factorization `W1 ⊗ W2 ⊗ ... ⊗ W5 ≈ data`.
+=======
+Fit a factorization `W1 ⊗ W2 ⊗ ... ⊗ Wr ≈ data`.
+>>>>>>> main
 """
 mutable struct TensorFactorization <: AbstractFactorization
     data::Array

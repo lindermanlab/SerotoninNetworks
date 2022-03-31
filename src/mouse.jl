@@ -1,3 +1,4 @@
+using StatsBase: percentile
 # Code for storing all the data in a mouse
 
 Base.@kwdef mutable struct Mouse
@@ -18,6 +19,7 @@ Base.@kwdef mutable struct Mouse
     # Cfos data
     voxel_size::Int
     cfos
+    cfos_by_region
 
     # Epoch data
     first_frame
@@ -89,6 +91,8 @@ function get_behavior_distribution(
     return data_distribution
 end
 
+get_cfos_regions(m::Mouse) = m.cfos_by_region
+
 
 
 
@@ -108,9 +112,9 @@ function make_mice(
 )
     drugs = load_drug_data()
     if use_fos
-        fos = load_cfos(ids, verbose=verbose)
+        fos, fos_R = load_cfos(ids, verbose=verbose)
     else
-        fos = nothing
+        fos, fos_R = nothing, nothing
     end
 
     timestamps = load_timestamp_data()
@@ -120,7 +124,7 @@ function make_mice(
     radii = _put_in_bins(radii, _make_radii_bins(radii, num_position_bins))
     velocities = _put_in_bins(velocities, num_velocity_bins)
 
-    f = i -> Mouse(i, drugs, fos, timestamps, syllables, radii, velocities, voxel_size, num_position_bins, num_velocity_bins)
+    f = i -> Mouse(i, drugs, fos, fos_R, timestamps, syllables, radii, velocities, voxel_size, num_position_bins, num_velocity_bins)
     return map(f, ids) 
 end
 
@@ -128,6 +132,7 @@ function Mouse(
     id::Int, 
     drug_data,
     cfos_data,
+    cfos_region_data,
     timestamp_data, 
     syllable_data, 
     radii_data, 
@@ -139,6 +144,7 @@ function Mouse(
     try
         tm = timestamp_data[id]
         fos = isnothing(cfos_data) ? nothing : voxelize(cfos_data[id]; voxel_size=voxel_size)
+        cfos_by_region = isnothing(cfos_region_data) ? nothing : cfos_by_region[id]
 
         Mouse(
             id=id,
@@ -150,6 +156,7 @@ function Mouse(
             velocity=velocity_data[id],
             drug=drug_data[id],
             cfos=fos,
+            cfos_by_region=cfos_by_region,
             voxel_size=voxel_size,
             first_frame=tm.first,
             on_frame=tm.on,
@@ -182,7 +189,6 @@ end
 
 function _put_in_bins(data, num_bins::Int)
     full_dataset = reduce(vcat, values(data))
-    
     bins = nquantile(full_dataset, num_bins)[2:end]
     
     return _put_in_bins(data, bins)

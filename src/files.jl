@@ -100,11 +100,30 @@ Returns a dictionary `C` where `C[m]` is a list of cfos points (position and int
 mouse `m`. The optional argument `mice` can either be `:all`, in which case every mouse's
 cfos data will be loaded, or a collection of integers specifying which mice to load.
 """
+# function load_cfos(mice=:all; verbose=false)
+#     C = Dict()
+
+#     # Filter filenames, just in case another file is lurking around in that folder
+#     cfos_files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
+#     if mice != :all
+#         cfos_files = filter(f -> parse(Int, f[1:3]) in mice, cfos_files)
+#     end
+
+#     for f in cfos_files
+#         verbose && println("Loading mouse $(f[1:3])")
+#         m = parse(Int, f[1:3])
+#         C[m] = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i]))
+#     end
+
+#     return C
+# end
+
 function load_cfos(mice=:all; verbose=false)
     C = Dict()
+    R = Dict()
 
     # Filter filenames, just in case another file is lurking around in that folder
-    cfos_files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
+    cfos_files = filter(f -> endswith(f, "_pts.csv"), readdir(PATH_CFOS))
     if mice != :all
         cfos_files = filter(f -> parse(Int, f[1:3]) in mice, cfos_files)
     end
@@ -112,10 +131,13 @@ function load_cfos(mice=:all; verbose=false)
     for f in cfos_files
         verbose && println("Loading mouse $(f[1:3])")
         m = parse(Int, f[1:3])
-        C[m] = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i]))
-    end
+        df = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i, :r]))
+        gdf = groupby(df, :r)
+        C[m] = df
+        R[m] = combine(gdf, :i => sum) # take the sum of the i column for all r of the same
+    end 
 
-    return C
+    return C,R
 end
 
 """
@@ -144,8 +166,6 @@ function load_atlas(cfos_dims=CFOS_DIMS; voxel_size=1)
     
     return map(atlas_labels, atlas)
 end
-
-
 
 
 # ===

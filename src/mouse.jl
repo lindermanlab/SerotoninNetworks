@@ -106,7 +106,7 @@ function make_mice(
     ids::Vector{Int}; 
     num_position_bins=3, 
     num_velocity_bins=5, 
-    voxel_size=3,
+    voxel_size=4,
     use_fos=true,
     verbose=true,
 )

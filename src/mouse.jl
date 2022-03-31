@@ -1,3 +1,4 @@
+using StatsBase: percentile
 # Code for storing all the data in a mouse
 
 Base.@kwdef mutable struct Mouse
@@ -47,6 +48,8 @@ get_position(m::Mouse) = m.position
 get_velocity(m::Mouse) = m.velocity
 
 get_cfos(m::Mouse) = m.cfos
+
+get_cfos_regions(m::Mouse) = m.cfos_by_region
 
 summarize_behaviour(m::Mouse; num_epochs=4) = label_epochs(m, num_epochs)
 
@@ -130,7 +133,6 @@ function make_mice(
 )
     drugs = load_drug_data()
     fos, fos_R = load_cfos(ids, verbose=verbose)
-    @show fos_R
 
     timestamps = load_timestamp_data()
     syllables = load_syllable_data()
@@ -168,7 +170,7 @@ function Mouse(
             position=radii_data[id],
             velocity=velocity_data[id],
             drug=drug_data[id],
-            cfos=voxelize(cfos_data[id]; voxel_size=voxel_size),
+            cfos=nothing,#voxelize(cfos_data[id]; voxel_size=voxel_size),
             cfos_by_region=cfos_region_data[id],
             voxel_size=voxel_size,
             first_frame=tm.first,

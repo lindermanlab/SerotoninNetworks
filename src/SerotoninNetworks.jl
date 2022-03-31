@@ -20,7 +20,7 @@ using StatsBase: mean, nquantile
 
 # Mouse API
 export Mouse, make_mice
-export get_id, get_drug, get_num_syllables, get_syllables, summarize_behaviour, get_cfos
+export get_id, get_drug, get_num_syllables, get_syllables, summarize_behaviour, get_cfos, get_cfos_regions
 
 # Additional data
 export load_atlas

@@ -144,7 +144,7 @@ function Mouse(
     try
         tm = timestamp_data[id]
         fos = isnothing(cfos_data) ? nothing : voxelize(cfos_data[id]; voxel_size=voxel_size)
-        cfos_by_region = isnothing(cfos_region_data) ? nothing : cfos_by_region[id]
+        cfos_by_region = isnothing(cfos_region_data) ? nothing : cfos_region_data[id]
 
         Mouse(
             id=id,

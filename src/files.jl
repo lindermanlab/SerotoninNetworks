@@ -19,6 +19,14 @@ PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
 
 
 """
+"""
+function get_all_ids()
+    files = filter(f -> endswith(f, "_cat_pts.csv"), readdir(PATH_CFOS))
+    return map(f -> parse(Int, f[1:3]), files)
+end
+
+
+"""
     load_timestamp_data()
 
 Returns a vector `τ` where `τ[i]` is a named tuple `(first, on, off, last)` containing the 
@@ -123,7 +131,7 @@ function load_cfos(mice=:all; verbose=false)
     R = Dict()
 
     # Filter filenames, just in case another file is lurking around in that folder
-    cfos_files = filter(f -> endswith(f, "_pts.csv"), readdir(PATH_CFOS))
+    cfos_files = filter(f -> endswith(f, "_cat_pts.csv"), readdir(PATH_CFOS))
     if mice != :all
         cfos_files = filter(f -> parse(Int, f[1:3]) in mice, cfos_files)
     end
@@ -137,7 +145,7 @@ function load_cfos(mice=:all; verbose=false)
         R[m] = combine(gdf, :i => sum) # take the sum of the i column for all r of the same
     end 
 
-    return C,R
+    return C, R
 end
 
 """

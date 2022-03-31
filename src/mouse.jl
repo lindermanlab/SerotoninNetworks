@@ -7,8 +7,8 @@ Base.@kwdef mutable struct Mouse
     
     # Behaviour data
     num_syllables::Int
-    num_position_bins::Int
-    num_velocity_bins::Int
+    num_position::Int
+    num_velocity::Int
     syllables
     position::Vector{Int64}
     velocity::Vector{Int64}
@@ -49,71 +49,49 @@ get_velocity(m::Mouse) = m.velocity
 
 get_cfos(m::Mouse) = m.cfos
 
-get_cfos_regions(m::Mouse) = m.cfos_by_region
+"""
+    get_syllable_distribution(m::Mouse, num_epochs::Int=1)
 
-summarize_behaviour(m::Mouse; num_epochs=4) = label_epochs(m, num_epochs)
+Return the distribution across syllables during each of the `num_epochs` epochs.
+Each epoch spans the same duration in time.
+"""
+get_syllable_distribution(m::Mouse, num_epochs::Int=1) = 
+    get_behavior_distribution(m, num_epochs; keys=["syllables"])
 
-# """
-#     get_syllable_distribution(m::Mouse, num_epochs::Int=1)
+"""
+    get_behavior_distribution(m::Mouse, num_epochs::Int=1, keys=["syllables", "position", "velocity"])
 
-# Return the distribution across syllables during each of the `num_epochs` epochs.
-# Each epoch spans the same duration in time.
-# """
-# function get_syllable_distribution(m::Mouse, num_epochs::Int=1)
-#     K = get_num_syllables(m)
+Return the distribution across syllables during each of the `num_epochs` epochs.
+Each epoch spans the same duration in time.
+"""
+function get_behavior_distribution(
+    m::Mouse, 
+    num_epochs::Int=1; 
+    keys=["syllables", "position", "velocity"]
+)
+    # Split across epochs
+    ΔT = (m.last_frame - m.first_frame) ÷ num_epochs
+    indices = collect((m.first_frame - 1):ΔT:m.last_frame)
+    @assert length(indices) == (num_epochs + 1)
+    slices = [(indices[e]+1):indices[e+1] for e in 1:num_epochs]
 
-#     ΔT = (m.last_frame - m.first_frame) ÷ num_epochs
-#     indices = collect((m.first_frame - 1):ΔT:m.last_frame)
-#     @assert length(indices) == (num_epochs + 1)
-#     slices = [(indices[e]+1):indices[e+1] for e in 1:num_epochs]
+    # Get bincounts
+    dims = [getproperty(m, Symbol("num_" * k)) for k in keys]
+    data_distribution = zeros(dims..., num_epochs)
 
-#     syllable_distribution = zeros(K, num_epochs)
-#     for (e, slice) in enumerate(slices)
-#         syllable_distribution[:, e] = _normalized_bincount(get_syllables(m)[slice], K)
-#     end
+    for (e, slice) in enumerate(slices)
+        df = DataFrame(Dict(k => getproperty(m, Symbol(k))[slice] for k in keys))
+        cdf = combine(groupby(df, Symbol.(keys)), nrow)
 
-#     return syllable_distribution
-# end
-
-function label_epochs(m::Mouse, num_epochs::Int)
-	@assert num_epochs%4==0 #we have 3 base epochs; but the light-on occurs exactly halfway through and the light-off occurs 3/4 of the way through. Thus, we need at least 4 epochs
-
-	ΔT = div(m.last_frame-m.first_frame,num_epochs)
-	indices = collect(m.first_frame:ΔT:m.last_frame)
-
-	indices[div(num_epochs,2)+1] = m.on_frame
-	indices[end-div(num_epochs,4)] = m.off_frame
-
-	syllables = copy(m.syllables)
-	position = copy(m.position)
-	velocity = copy(m.velocity)
-
-	df = DataFrame([Int64,Int64,Int64,Int64,Int64,Int64], [:ID, :epoch, :syllables, :position, :velocity, :count])
-
-	for i in 1:num_epochs
-		syllables_i = syllables[indices[i]:indices[i+1]]
-		position_i = position[indices[i]:indices[i+1]]
-		velocity_i = velocity[indices[i]:indices[i+1]]
-		label_i = [m.id for j in 1:length(syllables_i)]
-		epoch_i = [i for j in 1:length(syllables_i)]
-        count_i = [1 for j in 1:length(syllables_i)]
-
-		# make a dataframe
-		df_i = DataFrame(ID=label_i, epoch=epoch_i, syllables=syllables_i, 
-                        position=position_i, velocity=velocity_i,count=count_i)
-
-		append!(df,df_i)
-
-	end
-    gdf = groupby(df, [:ID,:epoch,:syllables,:position,:velocity])
-    cdf = combine(gdf, :count => sum)
-
-    mat = zeros(num_epochs, m.num_syllables, m.num_position_bins, m.num_velocity_bins)
-    for row in eachrow(cdf)
-        mat[row.epoch, row.syllables, row.position, row.velocity] = row.count_sum
+        for row in eachrow(cdf)
+            data_distribution[Tuple(getproperty(row, k) for k in keys)..., e] = row.nrow
+        end
     end
-	return mat
+
+    return data_distribution
 end
+
+get_cfos_regions(m::Mouse) = m.cfos_by_region
 
 
 
@@ -129,10 +107,15 @@ function make_mice(
     num_position_bins=3, 
     num_velocity_bins=5, 
     voxel_size=3,
-    verbose=true
+    use_fos=true,
+    verbose=true,
 )
     drugs = load_drug_data()
-    fos, fos_R = load_cfos(ids, verbose=verbose)
+    if use_fos
+        fos, fos_R = load_cfos(ids, verbose=verbose)
+    else
+        fos, fos_R = nothing, nothing
+    end
 
     timestamps = load_timestamp_data()
     syllables = load_syllable_data()
@@ -155,23 +138,25 @@ function Mouse(
     radii_data, 
     velocity_data, 
     voxel_size,
-    num_position_bins,
-    num_velocity_bins
+    num_position,
+    num_velocity
 )
-    tm = timestamp_data[id]
-
     try
+        tm = timestamp_data[id]
+        fos = isnothing(cfos_data) ? nothing : voxelize(cfos_data[id]; voxel_size=voxel_size)
+        cfos_by_region = isnothing(cfos_region_data) ? nothing : cfos_by_region[id]
+
         Mouse(
             id=id,
             num_syllables=syllable_data[:num_syllables],
-            num_position_bins=num_position_bins, 
-            num_velocity_bins=num_velocity_bins,
+            num_position=num_position, 
+            num_velocity=num_velocity,
             syllables=syllable_data[id],
             position=radii_data[id],
             velocity=velocity_data[id],
             drug=drug_data[id],
-            cfos=nothing,#voxelize(cfos_data[id]; voxel_size=voxel_size),
-            cfos_by_region=cfos_region_data[id],
+            cfos=fos,
+            cfos_by_region=cfos_by_region,
             voxel_size=voxel_size,
             first_frame=tm.first,
             on_frame=tm.on,
@@ -179,7 +164,7 @@ function Mouse(
             last_frame=tm.last,
         )
     catch
-        println("Mouse ", id, " does not have full data suite")
+        @warn "Mouse $id does not have full data suite"
     end 
 end
 
@@ -204,8 +189,6 @@ end
 
 function _put_in_bins(data, num_bins::Int)
     full_dataset = reduce(vcat, values(data))
-    data_max = percentile(full_dataset, 90)
-    
     bins = nquantile(full_dataset, num_bins)[2:end]
     
     return _put_in_bins(data, bins)

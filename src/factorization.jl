@@ -51,7 +51,7 @@ compute(l::MaskedLoss, x) = compute(l.base_loss, x .* l.mask) * (length(x) / sum
 function gradient!(l::MaskedLoss, dx, x)
     @. dx = x * l.mask
     gradient!(l.base_loss, dx, dx)
-    return dx
+    return dx * (length(x) / sum(l.mask))
 end
 
 
@@ -120,8 +120,8 @@ function projected_gradient_descent(
     loss_hist = []
 
     # Cache
-    r = similar(model.data)
-    dr = similar(model.data)
+    r = residual(model, params)
+    dr = residual(model, params)  # These values don't matter---just need to create a similar shape
 
     for iter in 1:num_iters
         verbose && print("$iter-")
@@ -297,10 +297,23 @@ function Base.getproperty(M::CollectiveFactorization, sym::Symbol)
     if sym === :data
         return [m.data for m in M.models]
     elseif sym === :loss
-        return resids -> sum(((m, r),) -> m.loss(r), zip(M.models, resids))
+        return resids -> sum(((m, r),) -> m.loss(r), zip(M.models, resids)) / length(M.models)
     else
         return getfield(M, sym)
     end
+end
+
+function initialize_random(F::CollectiveFactorization)
+    subparams = initialize_random.(F.models)
+    
+    params = [zeros(dims...) for dims in size(F)]
+    for (θ, modes) in zip(subparams, F.dims)
+        for (θm, m) in zip(θ, modes)
+            params[m] += θm / sum(vcat(F.dims...) .== m)
+        end
+    end
+
+    return params
 end
 
 function Base.size(M::CollectiveFactorization)
@@ -328,7 +341,8 @@ function gradient(M::CollectiveFactorization, i::Int, params, resids, dR)
 
         for (ii, sub_id) in enumerate(subfactor_ids)
             if sub_id == i
-                grad += gradient(m, ii, params[subfactor_ids], resids[model_ind], dR)
+                δ = gradient(m, ii, params[subfactor_ids], resids[model_ind], dR[model_ind])
+                grad += δ  #gradient(m, ii, params[subfactor_ids], resids[model_ind], dR[model_ind])
             end
         end
     end

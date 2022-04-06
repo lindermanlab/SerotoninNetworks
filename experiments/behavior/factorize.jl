@@ -1,6 +1,5 @@
 using Pkg 
 Pkg.activate(joinpath(@__DIR__, "../../dev/"))
-Pkg.instantiate()
 
 import JLD
 

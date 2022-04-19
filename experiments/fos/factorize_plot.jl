@@ -35,6 +35,12 @@ using NRRD
 # ╔═╡ 63737ad6-b700-4cae-b787-0e7c1439181c
 using FileIO
 
+# ╔═╡ e3b5b96d-adf1-47f5-8abd-c3746be1d569
+using ScikitLearn
+
+# ╔═╡ 3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
+using Random
+
 # ╔═╡ 00ae330d-d572-4af3-942f-935a012ad2c1
 using TiffImages
 
@@ -56,13 +62,34 @@ md"""
 """
 
 # ╔═╡ 7c78959d-452f-420f-b636-2ce35fbf49bc
-X0 = BSON.load(joinpath(DATAPATH, "cfos_data.bson"))[:X];
+# X0 = BSON.load(joinpath(DATAPATH, "cfos_data.bson"))[:X];
 
 # ╔═╡ 7d01be1f-3851-49ef-8328-4718dd4bc8d2
-X_normalized = X0 ./ (sum(X0, dims=2) / 1f6);
+# X_normalized = X0 ./ (sum(X0, dims=2) / 1f6);
+
+# ╔═╡ 4486c559-5fa1-4765-b36a-e30f0caca518
+# barplot(sum(X0, dims=2)[drug_order, 1] / 1e10, color=drugs[drug_order])
+
+# ╔═╡ e7ff1122-4f6b-4761-9ea3-c411533054c4
+# barplot([StatsBase.mean(sum(X0, dims=2)[drugs .== d, 1] / 1e10) for d in 1:10])
 
 # ╔═╡ 606f0574-6f4a-4c49-89d8-9e61069ec4d5
-Σ = X_normalized*X_normalized' / 1e7;
+# Σ = X_normalized*X_normalized' / 1e7;
+
+# ╔═╡ b9bb9c44-4245-44da-8707-b566110d7c37
+# let
+# 	fig = Figure()
+	
+# 	ax = Axis(fig[1, 1])
+# 	hm = heatmap!(ax, Σ[drug_order, drug_order])
+# 	split_pts = [findfirst(==(d), drugs[drug_order]) for d in 1:10]
+# 	hlines!(ax, split_pts, linewidth=4, color=(:black, 0.5))
+# 	vlines!(ax, split_pts, linewidth=4, color=(:black, 0.5))
+
+# 	Colorbar(fig[1, 2], hm)
+
+# 	fig
+# end
 
 # ╔═╡ 45352a9d-ed02-44e5-9cce-1d3971cf2ab8
 md"""
@@ -106,9 +133,6 @@ md"""
 # ╔═╡ f4ab4a90-a81b-4047-a8f7-0a3908af498d
 drugs = params.drugs
 
-# ╔═╡ e7ff1122-4f6b-4761-9ea3-c411533054c4
-barplot([StatsBase.mean(sum(X0, dims=2)[drugs .== d, 1] / 1e10) for d in 1:10])
-
 # ╔═╡ a9f2a2b9-465f-4ed4-aaca-7ababbeb519e
 drug_ids = sort(unique(drugs))
 
@@ -120,24 +144,6 @@ drug_labels = ["2A", "2AC", "2C", "2A", "2C", "1A", "1B", "1A", "1B", "S"]
 
 # ╔═╡ 86fef9ad-cc11-4964-a7db-9083a2488b1e
 drug_order = sortperm(drugs)
-
-# ╔═╡ 4486c559-5fa1-4765-b36a-e30f0caca518
-barplot(sum(X0, dims=2)[drug_order, 1] / 1e10, color=drugs[drug_order])
-
-# ╔═╡ b9bb9c44-4245-44da-8707-b566110d7c37
-let
-	fig = Figure()
-	
-	ax = Axis(fig[1, 1])
-	hm = heatmap!(ax, Σ[drug_order, drug_order])
-	split_pts = [findfirst(==(d), drugs[drug_order]) for d in 1:10]
-	hlines!(ax, split_pts, linewidth=4, color=(:black, 0.5))
-	vlines!(ax, split_pts, linewidth=4, color=(:black, 0.5))
-
-	Colorbar(fig[1, 2], hm)
-
-	fig
-end
 
 # ╔═╡ 892b4e68-93f8-4e6f-8691-6f43390889b3
 drugs[drug_order]
@@ -168,6 +174,22 @@ size(atlas)
 # ╔═╡ c7be152f-db8c-4542-ac64-ed997838869d
 dims
 
+# ╔═╡ 261fbe1d-a401-481f-92eb-093430e9f3e3
+
+# Look at variance explained
+# let
+#   import IterativeSolvers
+# 	M0 = data[:M0]
+
+# 	var_total = norm(M0 .* X)^2 / sum(M0)
+# 	var_resid = norm(M0 .* (Wj*Hj' - X))^2 / sum(M0)
+# 	var_explained = var_total - var_resid
+
+# 	σ, L = IterativeSolvers.svdl(X, nsv=25)
+	
+# 	var_explained / var_total, sum(σ.^2 / sum(M0)) / var_total
+# end
+
 # ╔═╡ e7bcc23c-dc22-4c72-ba16-57c2181c51bf
 md"""
 ## Plot data
@@ -177,7 +199,7 @@ md"""
 histogram_drugs = [10]
 
 # ╔═╡ 6f4ba581-dc90-41f0-b7de-8d9a49425dba
-weight_counts = 3.5 * reshape(X[map(d -> d ∈ histogram_drugs, drugs), :], :)
+weight_counts = reshape(X[:, 200], :)#3.5 * reshape(X[map(d -> d ∈ histogram_drugs, drugs), :], :)
 
 # ╔═╡ 8b3d9bc9-83b3-4c67-9132-d425614f9529
 let
@@ -185,7 +207,7 @@ let
 	ax = Axis(f[1, 1])
 
 	hist!(ax, rand(weight_counts, 10_000),
-		bins=100,
+		bins=10,
 		color=(:slategray, 0.4), strokecolor=:black, 
 		strokewidth=2, 
 		strokearound=true
@@ -238,7 +260,7 @@ function reorder(params...)
 	K = size(params[1], 2)
 	mags = [prod([norm(Wi[:, k]) for Wi in params]) for k in 1:K]
 	factor_order = sortperm(mags, rev=true)
-	return [Wi[:, factor_order] for Wi in params]
+	return [Wi[:, factor_order] for Wi in params], mags[factor_order]
 end
 
 # ╔═╡ ebd371e8-063a-4bae-be10-56e6d35ee5f9
@@ -248,40 +270,44 @@ function make_3d(hk)
 	return reshape(c, dims...) / StatsBase.quantile(abs.(hk), 0.999)
 end
 
-# ╔═╡ 8a9483a1-3a19-48ed-a702-a789704e8137
-K = 14
+# ╔═╡ 8081fca2-e919-49f4-9551-a11cbbbea24f
+let
+	fig = Figure(resolution=(600, 200))
+	lines!(Axis(fig[1, 1]), Real.(results[1][:hist])[1:end])
+	fig
+end
 
-# ╔═╡ e8e7c713-0802-488d-b93d-9c7ba204128f
-lines(Float64.(results[K][:hist]))
+# ╔═╡ 8a9483a1-3a19-48ed-a702-a789704e8137
+K = 25
 
 # ╔═╡ 67b8ae42-12bf-44c7-b27b-4db2cc68c984
 i_K = findfirst(==(K), K_range)
 
 # ╔═╡ 68fb3c73-411c-4fa6-a339-c17e9bef1287
-W, H = reorder(results[i_K][:W], results[i_K][:H]);
+(W, H), mags = reorder(results[i_K][:W], results[i_K][:H]);
 
-# ╔═╡ be2186db-92e1-45b8-b842-d10632ea2fd7
-# let
-# 	fig = make_fos_fig(z, k, W, H)
-# 	println("Standard")
-# 	fig
-# end
+# ╔═╡ bb4e52b0-f982-4ec0-a1da-8428a80d6453
+md"Component (fos-only): $(@bind k PlutoUI.Slider(1:K; show_value=true))"
 
 # ╔═╡ 41f9d198-0d8a-4dda-bd72-0c76afa43d5b
-@bind k PlutoUI.Slider(1:K; show_value=true)
+md"Component (joint): $(@bind kj PlutoUI.Slider(1:K; show_value=true))"
 
 # ╔═╡ 8cb1e494-2d8f-4d07-a112-35ac218f4aa0
-@bind z PlutoUI.Slider(1:maximum(dims[2]); show_value=true)
+md"Slice: $(@bind z PlutoUI.Slider(1:maximum(dims[2]); show_value=true))"
 
 # ╔═╡ b60dc0ac-b01b-4e6a-87f2-e896db5e8583
-function make_fos_fig(z, k, W, H)	
+function make_fos_fig(z, k, W, H, mags)
+	Random.seed!(0)
 	fig = Figure(resolution=(800, 300), fontsize=14)
+
+	rel_mag = mags[k] / sum(mags)
+	Wk = 100 * rel_mag * W[:, k] / norm(W[:, k])
 
 	# Heatmap
 	axL = Axis(fig[1, 1])
 	hidedecorations!(axL)
 	hm = heatmap!(axL, make_3d(H[:,k])[:, z, :], colorrange=(-1, 1), colormap=:bluesreds)
-	axL.title = "Factor $k, z=$(round(z/maximum(dims[2]), digits=2))"
+	axL.title = "z=$(round(z/maximum(dims[2]), digits=2))"
 
 	# Colorbar
 	cb = Colorbar(fig[1, 2], hm)
@@ -289,11 +315,11 @@ function make_fos_fig(z, k, W, H)
 	# Factor plot
 	axR = Axis(fig[1, 3])
 	hidedecorations!(axR, ticks=false, ticklabels=false)
-	factor_weights = [mean(W[drugs .== d, k]) for d in drug_ids]
-	upper_lim = 2*maximum(factor_weights/factor_weights[10])
+	factor_weights = [mean(Wk[drugs .== d]) for d in drug_ids]
+	upper_lim = 2*maximum(factor_weights)
 
 	# First a barplot
-	barplot!(axR, drug_ids, factor_weights/factor_weights[10], 
+	barplot!(axR, drug_ids, factor_weights, 
 		color=drug_colors, 
 		strokewidth=1,
 	)
@@ -301,18 +327,23 @@ function make_fos_fig(z, k, W, H)
 	# Then a scatter plot
 	scatter!(axR, 
 		drugs .+ 0.2rand(length(drugs)) .- 0.1, 
-		min.(W[:, k]/factor_weights[10], upper_lim), 
+		min.(Wk, upper_lim), 
 		markersize=5, color=:black
 	)
 	
 	axR.xticks = 1:10
 	axR.xtickformat = xs -> drug_labels
+	axR.title = "Component $k, Weight=$(round(rel_mag, digits=2))"
 
 	# Tweak column sizes
 	colsize!(fig.layout, 1, Aspect(1, 1.0))
 	
 	return fig
 end
+
+# ╔═╡ be2186db-92e1-45b8-b842-d10632ea2fd7
+# Fos Only
+make_fos_fig(z, k, W, H, mags)
 
 # ╔═╡ c5167799-af15-4043-9050-00f874f7aec5
 md"""
@@ -323,7 +354,7 @@ md"""
 import Images
 
 # ╔═╡ 55acf4b8-4f26-49a2-936b-010689d257a5
-Images.Gray.(make_3d(H[:, k])[:, z, :])
+# Images.Gray.(make_3d(H[:, k])[:, z, :])
 
 # ╔═╡ a106f966-58cb-4c36-bb82-84813df2b80b
 md"""
@@ -337,7 +368,7 @@ for _k in 1:K
 		Images.Gray.(make_3d(H[:, _k]))
 	)
 
-	figk = make_fos_fig(48, _k, W, H)
+	figk = make_fos_fig(48, _k, W, H, mags)
 	save(
 		joinpath(DATAPATH, "weights_$(K)_$(_k).png"),
 		figk
@@ -349,17 +380,21 @@ md"""
 ### Lets check out these joint factors
 """
 
+# ╔═╡ 77afc743-edbb-45ac-b1b7-d185676bd1f5
+import MAT
+
+# ╔═╡ 315eaf0a-9d56-408c-93d5-b02a6c460681
+joint_name = "joint_bd"
+
 # ╔═╡ 756c0d8c-3407-44eb-88ff-0f461fac46d4
-joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_joint.bson"));
+joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_$(joint_name).bson"));
 
 # ╔═╡ c9660888-a1b3-4e69-9fb2-dbbee6d189db
-Wj, Hj, S, E, P = reorder(joint_results[:θ]...);
+(Wj, Hj, S, E, P), magsj = reorder(joint_results[:θ]...);
 
 # ╔═╡ aeb55883-986a-46a8-9b33-82e542d9247b
-make_fos_fig(z, k, Wj, Hj)
-
-# ╔═╡ 3f9081f9-a6d7-46a9-b8a6-cd1ed739a801
-Wj
+# Joint
+make_fos_fig(z, kj, Wj, Hj, magsj)
 
 # ╔═╡ 95ef2b80-29c0-4405-8a01-681c3e3acdd4
 moseq_groups = h5open("../../data/behaviour/syllable_cluster.h5") do fid
@@ -367,7 +402,7 @@ moseq_groups = h5open("../../data/behaviour/syllable_cluster.h5") do fid
 	group_ids_raw = sort(unique(groups_raw))
 
 	map(g -> Dict(group_ids_raw .=> 1:length(group_ids_raw))[g], groups_raw)
-end
+end;
 
 # ╔═╡ d96c619d-4355-4aad-b78a-01e8cc21fdb0
 factor_labels = [
@@ -451,10 +486,7 @@ function make_component_plot(k)
 end
 
 # ╔═╡ ee8ce46e-2cba-4e1e-a4ad-942559b92691
-make_component_plot(k)
-
-# ╔═╡ 73ff6e87-9113-4da8-a07e-b4dc9b61202d
-Hj
+make_component_plot(kj)
 
 # ╔═╡ 2be3226d-cbbc-4645-a394-6980f6620114
 for _k in 1:size(Wj, 2)
@@ -467,12 +499,17 @@ for _k in 1:size(Wj, 2)
 
 	save(
 		joinpath(DATAPATH, "joint_weights_$(_K)_$(_k).png"),
-		make_fos_fig(48, _k, Wj, Hj)
+		make_fos_fig(48, _k, Wj, Hj, magsj)
 	)
 
 	save(
 		joinpath(DATAPATH, "joint_behavior_$(_K)_$(_k).png"),
 		make_component_plot(_k)
+	)
+
+	MAT.matwrite(
+		joinpath(DATAPATH, "joint_weights.mat"),
+		Dict("W" => Wj, "drugs" => drugs)
 	)
 end
 
@@ -485,8 +522,11 @@ FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
 Images = "916415d5-f1e6-5110-898d-aaa5f9f070e0"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
+MAT = "23992714-dd62-5051-b70f-ba57cb901cac"
 NRRD = "9bb6cfbd-7763-5393-b1b5-1c8e09872146"
 PlutoUI = "7f904dfe-b85e-4ff6-b463-dae2292396a8"
+Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
+ScikitLearn = "3646fa90-6ef7-5e7e-9f22-8aca16db6324"
 StatsBase = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 TiffImages = "731e570b-9d59-4bfa-96dc-6df516fadf69"
 
@@ -495,9 +535,11 @@ BSON = "~0.3.5"
 CairoMakie = "~0.7.5"
 FileIO = "~1.13.0"
 HDF5 = "~0.16.6"
-Images = "~0.25.1"
+Images = "~0.25.2"
+MAT = "~0.10.3"
 NRRD = "~0.6.4"
 PlutoUI = "~0.7.38"
+ScikitLearn = "~0.6.4"
 StatsBase = "~0.33.16"
 TiffImages = "~0.5.4"
 """
@@ -549,9 +591,9 @@ version = "0.2.0"
 
 [[deps.ArrayInterface]]
 deps = ["Compat", "IfElse", "LinearAlgebra", "Requires", "SparseArrays", "Static"]
-git-tree-sha1 = "8d4a07999261b4461daae67b2d1e12ae1a097741"
+git-tree-sha1 = "c933ce606f6535a7c7b98e1d86d5d1014f730596"
 uuid = "4fba245c-0d91-5ea0-9b3e-6abc04ee57a9"
-version = "5.0.6"
+version = "5.0.7"
 
 [[deps.Artifacts]]
 uuid = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
@@ -581,6 +623,12 @@ version = "0.3.5"
 
 [[deps.Base64]]
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
+
+[[deps.BufferedStreams]]
+deps = ["Compat", "Test"]
+git-tree-sha1 = "5d55b9486590fdda5905c275bb21ce1f0754020f"
+uuid = "e1450e63-4bb3-523b-b2a4-4ffa8c0fd77d"
+version = "1.0.0"
 
 [[deps.Bzip2_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -692,6 +740,12 @@ git-tree-sha1 = "52cb3ec90e8a8bea0e62e275ba577ad0f74821f7"
 uuid = "ed09eef8-17a6-5b46-8889-db040fac31e3"
 version = "0.3.2"
 
+[[deps.Conda]]
+deps = ["Downloads", "JSON", "VersionParsing"]
+git-tree-sha1 = "6e47d11ea2776bc5627421d59cdcc1296c058071"
+uuid = "8f4d0f93-b110-5947-807f-2305c1781a2d"
+version = "1.7.0"
+
 [[deps.ConstructionBase]]
 deps = ["LinearAlgebra"]
 git-tree-sha1 = "f74e9d5388b8620b4cee35d4c5a618dd4dc547f4"
@@ -710,6 +764,11 @@ git-tree-sha1 = "681ea870b918e7cff7111da58791d7f718067a19"
 uuid = "150eb455-5306-5404-9cee-2592286d6298"
 version = "0.6.2"
 
+[[deps.Crayons]]
+git-tree-sha1 = "249fe38abf76d48563e2f4556bebd215aa317e15"
+uuid = "a8cc5b0e-0ffa-5ad4-8c14-923d3ee1735f"
+version = "4.1.1"
+
 [[deps.CustomUnitRanges]]
 git-tree-sha1 = "1a3f97f907e6dd8983b744d2642651bb162a3f7a"
 uuid = "dc8bdbbb-1ca9-579f-8c36-e416f6a65cce"
@@ -719,6 +778,12 @@ version = "1.0.2"
 git-tree-sha1 = "cc70b17275652eb47bc9e5f81635981f13cea5c8"
 uuid = "9a962f9c-6df0-11e9-0e5d-c546b8b5ee8a"
 version = "1.9.0"
+
+[[deps.DataFrames]]
+deps = ["Compat", "DataAPI", "Future", "InvertedIndices", "IteratorInterfaceExtensions", "LinearAlgebra", "Markdown", "Missings", "PooledArrays", "PrettyTables", "Printf", "REPL", "Reexport", "SortingAlgorithms", "Statistics", "TableTraits", "Tables", "Unicode"]
+git-tree-sha1 = "ae02104e835f219b8930c7664b8012c93475c340"
+uuid = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+version = "1.3.2"
 
 [[deps.DataStructures]]
 deps = ["Compat", "InteractiveUtils", "OrderedCollections"]
@@ -868,16 +933,20 @@ uuid = "d7e528f0-a631-5988-bf34-fe36492bcfd7"
 version = "2.10.4+0"
 
 [[deps.FreeTypeAbstraction]]
-deps = ["ColorVectorSpace", "Colors", "FreeType", "GeometryBasics", "StaticArrays"]
-git-tree-sha1 = "8e76bcd47f98ee25c8f8be4b9a1c60f48efa4f9e"
+deps = ["ColorVectorSpace", "Colors", "FreeType", "GeometryBasics"]
+git-tree-sha1 = "b5c7fe9cea653443736d264b85466bad8c574f4a"
 uuid = "663a7486-cb36-511b-a19d-713bb74d65c9"
-version = "0.9.7"
+version = "0.9.9"
 
 [[deps.FriBidi_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
 git-tree-sha1 = "aa31987c2ba8704e23c6c8ba8a4f769d5d7e4f91"
 uuid = "559328eb-81f9-559d-9380-de523a88c83c"
 version = "1.0.10+0"
+
+[[deps.Future]]
+deps = ["Random"]
+uuid = "9fa8497b-333b-5362-9e8d-4d0656e87820"
 
 [[deps.GeometryBasics]]
 deps = ["EarCut_jll", "IterTools", "LinearAlgebra", "StaticArrays", "StructArrays", "Tables"]
@@ -949,12 +1018,6 @@ deps = ["Artifacts", "Cairo_jll", "Fontconfig_jll", "FreeType2_jll", "Glib_jll",
 git-tree-sha1 = "129acf094d168394e80ee1dc4bc06ec835e510a3"
 uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
 version = "2.8.1+1"
-
-[[deps.HypergeometricFunctions]]
-deps = ["DualNumbers", "LinearAlgebra", "SpecialFunctions", "Test"]
-git-tree-sha1 = "65e4589030ef3c44d3b90bdc5aac462b4bb05567"
-uuid = "34004b35-14d8-5ef3-9330-4cdb6864b03a"
-version = "0.3.8"
 
 [[deps.Hyperscript]]
 deps = ["Test"]
@@ -1070,9 +1133,9 @@ version = "0.9.4"
 
 [[deps.Images]]
 deps = ["Base64", "FileIO", "Graphics", "ImageAxes", "ImageBase", "ImageContrastAdjustment", "ImageCore", "ImageDistances", "ImageFiltering", "ImageIO", "ImageMagick", "ImageMetadata", "ImageMorphology", "ImageQualityIndexes", "ImageSegmentation", "ImageShow", "ImageTransformations", "IndirectArrays", "IntegralArrays", "Random", "Reexport", "SparseArrays", "StaticArrays", "Statistics", "StatsBase", "TiledIteration"]
-git-tree-sha1 = "11d268adba1869067620659e7cdf07f5e54b6c76"
+git-tree-sha1 = "03d1301b7ec885b266c0f816f338368c6c0b81bd"
 uuid = "916415d5-f1e6-5110-898d-aaa5f9f070e0"
-version = "0.25.1"
+version = "0.25.2"
 
 [[deps.Imath_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -1092,9 +1155,9 @@ version = "0.1.2"
 
 [[deps.IntegralArrays]]
 deps = ["ColorTypes", "FixedPointNumbers", "IntervalSets"]
-git-tree-sha1 = "cf737764159c66b95cdbf5c10484929b247fecfe"
+git-tree-sha1 = "509075560b9fce23fdb3ccb4cc97935f11a43aa0"
 uuid = "1d092043-8f09-5a30-832f-7509e371ab51"
-version = "0.1.3"
+version = "0.1.4"
 
 [[deps.IntelOpenMP_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -1123,6 +1186,11 @@ deps = ["Test"]
 git-tree-sha1 = "91b5dcf362c5add98049e6c29ee756910b03051d"
 uuid = "3587e190-3f89-42d0-90ee-14403ec27112"
 version = "0.1.3"
+
+[[deps.InvertedIndices]]
+git-tree-sha1 = "bee5f1ef5bf65df56bdd2e40447590b272a5471f"
+uuid = "41ab1584-1d38-5bbf-9106-f11c6c58b48f"
+version = "1.1.0"
 
 [[deps.IrrationalConstants]]
 git-tree-sha1 = "7fd44fd4ff43fc60815f8e764c0f352b83c49151"
@@ -1275,12 +1343,18 @@ uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [[deps.LogExpFunctions]]
 deps = ["ChainRulesCore", "ChangesOfVariables", "DocStringExtensions", "InverseFunctions", "IrrationalConstants", "LinearAlgebra"]
-git-tree-sha1 = "58f25e56b706f95125dcb796f39e1fb01d913a71"
+git-tree-sha1 = "a7e100b068a6cbead98b9f4e5c8b488934b7aea0"
 uuid = "2ab3a3ac-af41-5b50-aa03-7779005ae688"
-version = "0.3.10"
+version = "0.3.11"
 
 [[deps.Logging]]
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
+
+[[deps.MAT]]
+deps = ["BufferedStreams", "CodecZlib", "HDF5", "SparseArrays"]
+git-tree-sha1 = "971be550166fe3f604d28715302b58a3f7293160"
+uuid = "23992714-dd62-5051-b70f-ba57cb901cac"
+version = "0.10.3"
 
 [[deps.MKL_jll]]
 deps = ["Artifacts", "IntelOpenMP_jll", "JLLWrappers", "LazyArtifacts", "Libdl", "Pkg"]
@@ -1521,11 +1595,23 @@ git-tree-sha1 = "77b3d3605fc1cd0b42d95eba87dfcd2bf67d5ff6"
 uuid = "647866c9-e3ac-4575-94e7-e3d426903924"
 version = "0.1.2"
 
+[[deps.PooledArrays]]
+deps = ["DataAPI", "Future"]
+git-tree-sha1 = "28ef6c7ce353f0b35d0df0d5930e0d072c1f5b9b"
+uuid = "2dfb63ee-cc39-5dd5-95bd-886bf059d720"
+version = "1.4.1"
+
 [[deps.Preferences]]
 deps = ["TOML"]
 git-tree-sha1 = "d3538e7f8a790dc8903519090857ef8e1283eecd"
 uuid = "21216c6a-2e73-6563-6e65-726566657250"
 version = "1.2.5"
+
+[[deps.PrettyTables]]
+deps = ["Crayons", "Formatting", "Markdown", "Reexport", "Tables"]
+git-tree-sha1 = "dfb54c4e414caa595a1f2ed759b160f5a3ddcba5"
+uuid = "08abe8d2-0d0c-5749-adfa-8a2ac140af0d"
+version = "1.3.1"
 
 [[deps.Printf]]
 deps = ["Unicode"]
@@ -1536,6 +1622,12 @@ deps = ["Distributed", "Printf"]
 git-tree-sha1 = "d7a7aef8f8f2d537104f170139553b14dfe39fe9"
 uuid = "92933f4c-e287-5a05-a399-4b506db050ca"
 version = "1.7.2"
+
+[[deps.PyCall]]
+deps = ["Conda", "Dates", "Libdl", "LinearAlgebra", "MacroTools", "Serialization", "VersionParsing"]
+git-tree-sha1 = "1fc929f47d7c151c839c5fc1375929766fb8edcc"
+uuid = "438e738f-606a-5dbb-bf0a-cddfbfd45ab0"
+version = "1.93.1"
 
 [[deps.QOI]]
 deps = ["ColorTypes", "FileIO", "FixedPointNumbers"]
@@ -1628,6 +1720,18 @@ deps = ["Libdl", "SIMD"]
 git-tree-sha1 = "9cc2955f2a254b18be655a4ee70bc4031b2b189e"
 uuid = "7b38b023-a4d7-4c5e-8d43-3f3097f304eb"
 version = "0.3.0"
+
+[[deps.ScikitLearn]]
+deps = ["Compat", "Conda", "DataFrames", "Distributed", "IterTools", "LinearAlgebra", "MacroTools", "Parameters", "Printf", "PyCall", "Random", "ScikitLearnBase", "SparseArrays", "StatsBase", "VersionParsing"]
+git-tree-sha1 = "ccb822ff4222fcf6ff43bbdbd7b80332690f168e"
+uuid = "3646fa90-6ef7-5e7e-9f22-8aca16db6324"
+version = "0.6.4"
+
+[[deps.ScikitLearnBase]]
+deps = ["LinearAlgebra", "Random", "Statistics"]
+git-tree-sha1 = "7877e55c1523a4b336b433da39c8e8c08d2f221f"
+uuid = "6e75b9c4-186b-50bd-896f-2d2496a4843e"
+version = "0.5.0"
 
 [[deps.Scratch]]
 deps = ["Dates"]
@@ -1726,10 +1830,10 @@ uuid = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
 version = "0.33.16"
 
 [[deps.StatsFuns]]
-deps = ["ChainRulesCore", "HypergeometricFunctions", "InverseFunctions", "IrrationalConstants", "LogExpFunctions", "Reexport", "Rmath", "SpecialFunctions"]
-git-tree-sha1 = "25405d7016a47cf2bd6cd91e66f4de437fd54a07"
+deps = ["ChainRulesCore", "InverseFunctions", "IrrationalConstants", "LogExpFunctions", "Reexport", "Rmath", "SpecialFunctions"]
+git-tree-sha1 = "5950925ff997ed6fb3e985dcce8eb1ba42a0bbe7"
 uuid = "4c63d2b9-4356-54db-8cca-17b64c39e42c"
-version = "0.9.16"
+version = "0.9.18"
 
 [[deps.StructArrays]]
 deps = ["Adapt", "DataAPI", "StaticArrays", "Tables"]
@@ -1812,6 +1916,11 @@ deps = ["ConstructionBase", "Dates", "LinearAlgebra", "Random"]
 git-tree-sha1 = "b649200e887a487468b71821e2644382699f1b0f"
 uuid = "1986cc42-f94f-5a68-af5c-568840ba703d"
 version = "1.11.0"
+
+[[deps.VersionParsing]]
+git-tree-sha1 = "58d6e80b4ee071f5efd07fda82cb9fbe17200868"
+uuid = "81def892-9a0e-5fdd-b105-ffc91e053289"
+version = "1.3.0"
 
 [[deps.WoodburyMatrices]]
 deps = ["LinearAlgebra", "SparseArrays"]
@@ -1959,6 +2068,7 @@ version = "3.5.0+0"
 # ╠═40b4a582-04bd-419e-a16d-c45fc0098ec3
 # ╠═a736272f-4802-408e-b99b-046ae10cdeed
 # ╠═63737ad6-b700-4cae-b787-0e7c1439181c
+# ╠═e3b5b96d-adf1-47f5-8abd-c3746be1d569
 # ╠═0ba9b019-cdea-4fd1-a539-7e75aefa387e
 # ╠═e96bffc8-7cb1-43a4-974c-bce6ed855396
 # ╠═61e977fa-c7ac-4170-b6ca-caaecf0f0f74
@@ -1992,8 +2102,8 @@ version = "3.5.0+0"
 # ╠═0187fb1c-bdda-43f1-bfcd-c2ce8b284608
 # ╠═98ff25bc-d799-4092-a7f5-caf281241f76
 # ╠═c7be152f-db8c-4542-ac64-ed997838869d
+# ╠═261fbe1d-a401-481f-92eb-093430e9f3e3
 # ╟─e7bcc23c-dc22-4c72-ba16-57c2181c51bf
-# ╠═e8e7c713-0802-488d-b93d-9c7ba204128f
 # ╠═69c5b395-ae0d-4cfe-876e-f082e2c8a89b
 # ╠═6f4ba581-dc90-41f0-b7de-8d9a49425dba
 # ╠═8b3d9bc9-83b3-4c67-9132-d425614f9529
@@ -2005,17 +2115,20 @@ version = "3.5.0+0"
 # ╠═d922ace8-3e88-4496-96e6-8e68a5bee6fd
 # ╠═739572e0-dea1-4e72-ae39-123a8fcd950f
 # ╟─4832c657-2ccc-45de-a63f-4e735ee63cbc
+# ╠═3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 # ╠═63bf92ae-cfb3-4576-b9da-ad801c164e7c
 # ╠═67b8ae42-12bf-44c7-b27b-4db2cc68c984
 # ╠═68fb3c73-411c-4fa6-a339-c17e9bef1287
 # ╠═2245409b-15ee-44bd-9620-b54a4ed2b16a
 # ╟─ebd371e8-063a-4bae-be10-56e6d35ee5f9
+# ╠═8081fca2-e919-49f4-9551-a11cbbbea24f
 # ╠═8a9483a1-3a19-48ed-a702-a789704e8137
 # ╠═be2186db-92e1-45b8-b842-d10632ea2fd7
+# ╠═bb4e52b0-f982-4ec0-a1da-8428a80d6453
+# ╠═41f9d198-0d8a-4dda-bd72-0c76afa43d5b
+# ╠═8cb1e494-2d8f-4d07-a112-35ac218f4aa0
 # ╠═aeb55883-986a-46a8-9b33-82e542d9247b
 # ╠═ee8ce46e-2cba-4e1e-a4ad-942559b92691
-# ╟─41f9d198-0d8a-4dda-bd72-0c76afa43d5b
-# ╟─8cb1e494-2d8f-4d07-a112-35ac218f4aa0
 # ╠═b60dc0ac-b01b-4e6a-87f2-e896db5e8583
 # ╠═c5167799-af15-4043-9050-00f874f7aec5
 # ╠═0682a20e-25ae-4c60-9872-4f186835b0bb
@@ -2025,14 +2138,14 @@ version = "3.5.0+0"
 # ╠═8f583592-5aec-44e5-a053-4e177ab4b940
 # ╟─1575464e-b40a-4076-a18b-a7dca4e3d080
 # ╠═6ffbccdd-4764-4b45-b1f3-8ca288ea9a32
+# ╠═77afc743-edbb-45ac-b1b7-d185676bd1f5
+# ╠═315eaf0a-9d56-408c-93d5-b02a6c460681
 # ╠═756c0d8c-3407-44eb-88ff-0f461fac46d4
 # ╠═c9660888-a1b3-4e69-9fb2-dbbee6d189db
-# ╠═3f9081f9-a6d7-46a9-b8a6-cd1ed739a801
 # ╠═95ef2b80-29c0-4405-8a01-681c3e3acdd4
 # ╠═d96c619d-4355-4aad-b78a-01e8cc21fdb0
 # ╠═0bc3165f-c23f-45fe-b264-e5213016b696
 # ╟─7ecc0536-398e-4b3c-844e-a971ba695648
-# ╠═73ff6e87-9113-4da8-a07e-b4dc9b61202d
 # ╠═2be3226d-cbbc-4645-a394-6980f6620114
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

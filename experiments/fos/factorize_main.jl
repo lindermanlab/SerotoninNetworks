@@ -7,12 +7,12 @@ using Random
 
 # Parameters
 Random.seed!(0)
-K_range = 1:25
+K_range = 25:25
 λ_range = [10f1]
-λ1(λ) = (2λ, 0)
+λ1(λ) = (5λ, 0)
 λ2(λ) = (0, λ)
 hidden_pc = 0.1
-alg_params = (η=1.0f0, num_iters=100, lower=(0f0, -Inf))
+alg_params = (opt=Flux.RMSProp(1f-1), num_iters=200, lower=(0f0, -Inf))
 
 
 # Load data
@@ -40,7 +40,7 @@ M = M_train .& M_obs
 
 # Save inputs
 params = (K_range=K_range, hidden_pc=hidden_pc, drugs=drugs, ids=ids, dims=dims, num_voxels=num_voxels)
-bson(fos_factor_results_path("inputs"), X=X, M=M_train, M0=M_obs, alive_voxels=alive_voxels, params=params)
+bson(fos_factor_results_path("inputs"), X=X, M=M_train, saline=saline, M0=M_obs, alive_voxels=alive_voxels, params=params)
 
 # Fit with matrix factorization
 #results = Dict()

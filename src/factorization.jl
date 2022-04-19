@@ -92,16 +92,17 @@ end
 """
 function projected_gradient_descent(
     model::AbstractFactorization;
-    η=Float32(1.0),
+    #η=1f0,
     num_iters=10,
     params=nothing,
     verbose=false,
-    adaptive_steps=true,
+    #adaptive_steps=true,
     step_inc=Float32(1.05),
     step_dec=Float32(0.7),
     λ1=0f0,
     λ2=0f0,
     lower=1f-5,
+    opt=AdpativeDescent(1f0),
 )
     TOL = 1f-5
 
@@ -111,6 +112,8 @@ function projected_gradient_descent(
     lower = tupelize(lower)
     λ1 = tupelize(λ1)
     λ2 = tupelize(λ2)
+
+    @assert length(λ1) == length(λ2) == length(params)
 
     # Project initialization
     for (l, p) in zip(lower, params)
@@ -133,9 +136,9 @@ function projected_gradient_descent(
 
         # Update step size
         if (iter >= 2) && (loss_hist[end] < (1 - TOL) * loss_hist[end-1])
-            η *= step_inc
+            change_stepsize!(opt, step_inc)  #η *= step_inc
         else
-            η *= step_dec
+            change_stepsize!(opt, step_dec)  #.η *= step_dec
         end
 
         # Compute gradients
@@ -147,7 +150,8 @@ function projected_gradient_descent(
             # Apply L2/L1 regularization
             @. dp += λ2p * p
             @. dp += λ1p * sign.(p)
-            @. p = p - η*(dp / (norm(dp) + TOL))
+            update!(opt, p, dp)
+            #@. p = p - η*(dp / (norm(dp) + TOL))
         end
 
         # Projection
@@ -159,6 +163,25 @@ function projected_gradient_descent(
     verbose && print("\n")
 
     return params, loss_hist
+end
+
+mutable struct AdaptiveDescent
+    η
+    step_inc
+    step_dec
+end
+
+AdaptiveDescent(η) = AdaptiveDescent(η, 1.05, 0.7)
+
+function Flux.update!(opt::AdaptiveDescent, p, dp)
+    TOL = 1f-5
+    @. p = p - opt.η*(dp / (norm(dp) + TOL))
+end
+
+change_stepsize!(opt, α) = nothing
+
+function change_stepsize!(opt::AdaptiveDescent, α)
+    opt.η *= α
 end
 
 

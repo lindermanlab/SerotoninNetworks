@@ -56,41 +56,6 @@ DATAPATH = joinpath(@__DIR__, "../../data/")
 # ╔═╡ 0ba9b019-cdea-4fd1-a539-7e75aefa387e
 ATLAS_PATH = joinpath(DATAPATH, "5um_ABA_annotations.nrrd")
 
-# ╔═╡ 61e977fa-c7ac-4170-b6ca-caaecf0f0f74
-md"""
-### Load raw data
-"""
-
-# ╔═╡ 7c78959d-452f-420f-b636-2ce35fbf49bc
-# X0 = BSON.load(joinpath(DATAPATH, "cfos_data.bson"))[:X];
-
-# ╔═╡ 7d01be1f-3851-49ef-8328-4718dd4bc8d2
-# X_normalized = X0 ./ (sum(X0, dims=2) / 1f6);
-
-# ╔═╡ 4486c559-5fa1-4765-b36a-e30f0caca518
-# barplot(sum(X0, dims=2)[drug_order, 1] / 1e10, color=drugs[drug_order])
-
-# ╔═╡ e7ff1122-4f6b-4761-9ea3-c411533054c4
-# barplot([StatsBase.mean(sum(X0, dims=2)[drugs .== d, 1] / 1e10) for d in 1:10])
-
-# ╔═╡ 606f0574-6f4a-4c49-89d8-9e61069ec4d5
-# Σ = X_normalized*X_normalized' / 1e7;
-
-# ╔═╡ b9bb9c44-4245-44da-8707-b566110d7c37
-# let
-# 	fig = Figure()
-	
-# 	ax = Axis(fig[1, 1])
-# 	hm = heatmap!(ax, Σ[drug_order, drug_order])
-# 	split_pts = [findfirst(==(d), drugs[drug_order]) for d in 1:10]
-# 	hlines!(ax, split_pts, linewidth=4, color=(:black, 0.5))
-# 	vlines!(ax, split_pts, linewidth=4, color=(:black, 0.5))
-
-# 	Colorbar(fig[1, 2], hm)
-
-# 	fig
-# end
-
 # ╔═╡ 45352a9d-ed02-44e5-9cce-1d3971cf2ab8
 md"""
 ### Load input data
@@ -108,22 +73,8 @@ X = data[:X];
 # ╔═╡ 55308b90-df25-403a-b93b-e632a03c7fe4
 M = data[:M];
 
-# ╔═╡ 5971c043-db84-4fbe-b5b5-cd8d371bab13
-size(X)
-
 # ╔═╡ fcc15851-5968-4d41-8e8d-9d3215f3a715
 K_range = params.K_range
-
-# ╔═╡ 7979991b-7a26-41ce-9e4f-056bf8fce687
-md"""
-### Load results
-"""
-
-# ╔═╡ e8871eef-61bd-4e47-b5d2-c587e40d28c9
-results = [
-	BSON.load(joinpath(DATAPATH, "cfos_factor_results_results_$(k)_1.bson"))
-	for k in K_range
-];
 
 # ╔═╡ 27167f42-41a8-4329-8d73-2e485a3381b7
 md"""
@@ -175,7 +126,6 @@ size(atlas)
 dims
 
 # ╔═╡ 261fbe1d-a401-481f-92eb-093430e9f3e3
-
 # Look at variance explained
 # let
 #   import IterativeSolvers
@@ -231,21 +181,15 @@ md"""
 ## Validation plot
 """
 
-# ╔═╡ 7dc4e4d6-a47a-400e-abe3-b9d12e90119c
-train_errors = [r[:train_err] for r in results]
-
-# ╔═╡ d922ace8-3e88-4496-96e6-8e68a5bee6fd
-test_errors = [r[:test_err] for r in results]
-
 # ╔═╡ 739572e0-dea1-4e72-ae39-123a8fcd950f
-let
-	f = Figure(resolution=(600, 300))
-	ax = Axis(f[1, 1])
-	lines!(train_errors, linewidth=3, label="Train")
-	lines!(test_errors, linewidth=3, label="Test")
-	axislegend(ax)
-	f
-end
+# let
+# 	f = Figure(resolution=(600, 300))
+# 	ax = Axis(f[1, 1])
+# 	lines!(train_errors, linewidth=3, label="Train")
+# 	lines!(test_errors, linewidth=3, label="Test")
+# 	axislegend(ax)
+# 	f
+# end
 
 # ╔═╡ 4832c657-2ccc-45de-a63f-4e735ee63cbc
 md"""
@@ -270,10 +214,22 @@ function make_3d(hk)
 	return reshape(c, dims...) / StatsBase.quantile(abs.(hk), 0.999)
 end
 
+# ╔═╡ 315eaf0a-9d56-408c-93d5-b02a6c460681
+joint_name = "joint_brain_sparse"
+
+# ╔═╡ 756c0d8c-3407-44eb-88ff-0f461fac46d4
+joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_$(joint_name).bson"));
+
+# ╔═╡ c9660888-a1b3-4e69-9fb2-dbbee6d189db
+(Wj, Hj, S, E, P), magsj = reorder(joint_results[:θ]...);
+
+# ╔═╡ 827dde61-4673-4d77-b6c6-83c8d3d1f99a
+Hj[:, 1]
+
 # ╔═╡ 8081fca2-e919-49f4-9551-a11cbbbea24f
 let
 	fig = Figure(resolution=(600, 200))
-	lines!(Axis(fig[1, 1]), Real.(results[1][:hist])[1:end])
+	lines!(Axis(fig[1, 1]), Real.(joint_results[:hist])[6:end])
 	fig
 end
 
@@ -283,11 +239,26 @@ K = 25
 # ╔═╡ 67b8ae42-12bf-44c7-b27b-4db2cc68c984
 i_K = findfirst(==(K), K_range)
 
-# ╔═╡ 68fb3c73-411c-4fa6-a339-c17e9bef1287
-(W, H), mags = reorder(results[i_K][:W], results[i_K][:H]);
+# ╔═╡ 4d069249-9e20-4ecb-a7b1-0d5d1bc9cbe7
+# Factor correlation
+let
+	Hj0 = Hj ./ sum(Hj, dims=1) * 500
+	Σ = Hj0' * Hj0
+	Σ = Σ / maximum(Σ)
+	
+	fig = Figure(resolution=(400, 300))
+	ax = Axis(fig[1, 1])
+	hm = heatmap!(ax, Σ, colorrange=(0, 1), colormap=:grays)
+	cb = Colorbar(fig[1, 2], hm)
 
-# ╔═╡ bb4e52b0-f982-4ec0-a1da-8428a80d6453
-md"Component (fos-only): $(@bind k PlutoUI.Slider(1:K; show_value=true))"
+	fig
+end
+
+# ╔═╡ 43a567d5-4585-46f0-8b1e-27356de27e25
+
+
+# ╔═╡ 9b121126-38f2-4d09-a2db-4e0d73e8497b
+size(X)
 
 # ╔═╡ 41f9d198-0d8a-4dda-bd72-0c76afa43d5b
 md"Component (joint): $(@bind kj PlutoUI.Slider(1:K; show_value=true))"
@@ -315,8 +286,7 @@ function make_fos_fig(z, k, W, H, mags)
 	# Factor plot
 	axR = Axis(fig[1, 3])
 	hidedecorations!(axR, ticks=false, ticklabels=false)
-	factor_weights = [mean(Wk[drugs .== d]) for d in drug_ids]
-	upper_lim = 2*maximum(factor_weights)
+	factor_weights = [StatsBase.mean(Wk[drugs .== d]) for d in drug_ids]
 
 	# First a barplot
 	barplot!(axR, drug_ids, factor_weights, 
@@ -324,11 +294,19 @@ function make_fos_fig(z, k, W, H, mags)
 		strokewidth=1,
 	)
 
+	hlines!(axR, [0], color=:black, lw=2)
+
+	#upper_lim = 100*maximum(factor_weights)
+	
 	# Then a scatter plot
 	scatter!(axR, 
 		drugs .+ 0.2rand(length(drugs)) .- 0.1, 
-		min.(Wk, upper_lim), 
-		markersize=5, color=:black
+		Wk, 
+		markersize=5, 
+		color=:black,
+		#color=drug_colors[drugs],
+		#strokewidth=2,
+		#show_median=true,
 	)
 	
 	axR.xticks = 1:10
@@ -341,9 +319,9 @@ function make_fos_fig(z, k, W, H, mags)
 	return fig
 end
 
-# ╔═╡ be2186db-92e1-45b8-b842-d10632ea2fd7
-# Fos Only
-make_fos_fig(z, k, W, H, mags)
+# ╔═╡ aeb55883-986a-46a8-9b33-82e542d9247b
+# Joint
+make_fos_fig(z, kj, Wj, Hj, magsj)
 
 # ╔═╡ c5167799-af15-4043-9050-00f874f7aec5
 md"""
@@ -353,27 +331,21 @@ md"""
 # ╔═╡ 0682a20e-25ae-4c60-9872-4f186835b0bb
 import Images
 
-# ╔═╡ 55acf4b8-4f26-49a2-936b-010689d257a5
-# Images.Gray.(make_3d(H[:, k])[:, z, :])
+# ╔═╡ 5dae560a-f121-44cc-9667-9871d0a4758a
+K
+
+# ╔═╡ d3f9b0fd-d397-40da-ae1e-52b68f2f6daa
+for k in 1:size(Wj, 2)
+	TiffImages.save(
+		joinpath(DATAPATH, "joint_fos_$(K)_$(k).tif"), 
+		Images.Gray.(make_3d(Hj[:, k]))
+	)
+end
 
 # ╔═╡ a106f966-58cb-4c36-bb82-84813df2b80b
 md"""
 ### Save fos factors and mouse weights
 """
-
-# ╔═╡ 8f583592-5aec-44e5-a053-4e177ab4b940
-for _k in 1:K
-	TiffImages.save(
-		joinpath(DATAPATH, "factor_$(K)_$(_k).tif"), 
-		Images.Gray.(make_3d(H[:, _k]))
-	)
-
-	figk = make_fos_fig(48, _k, W, H, mags)
-	save(
-		joinpath(DATAPATH, "weights_$(K)_$(_k).png"),
-		figk
-	)
-end
 
 # ╔═╡ 1575464e-b40a-4076-a18b-a7dca4e3d080
 md"""
@@ -383,18 +355,8 @@ md"""
 # ╔═╡ 77afc743-edbb-45ac-b1b7-d185676bd1f5
 import MAT
 
-# ╔═╡ 315eaf0a-9d56-408c-93d5-b02a6c460681
-joint_name = "joint_bd"
-
-# ╔═╡ 756c0d8c-3407-44eb-88ff-0f461fac46d4
-joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_$(joint_name).bson"));
-
-# ╔═╡ c9660888-a1b3-4e69-9fb2-dbbee6d189db
-(Wj, Hj, S, E, P), magsj = reorder(joint_results[:θ]...);
-
-# ╔═╡ aeb55883-986a-46a8-9b33-82e542d9247b
-# Joint
-make_fos_fig(z, kj, Wj, Hj, magsj)
+# ╔═╡ ba6ca2c3-44ba-4fae-8c64-2536a7903095
+MAT.matwrite(joinpath(DATAPATH, "joint_data.mat"), Dict("factors" => joint_results[:θ]))
 
 # ╔═╡ 95ef2b80-29c0-4405-8a01-681c3e3acdd4
 moseq_groups = h5open("../../data/behaviour/syllable_cluster.h5") do fid
@@ -437,10 +399,10 @@ function make_component_plot(k)
 			# Factor plot
 			hidedecorations!(ax, ticks=false, ticklabels=false)
 			factor_weights = [mean(W[drugs .== d, k]) for d in drug_ids]
-			upper_lim = 2*maximum(factor_weights/factor_weights[10])
+			upper_lim = 2*maximum(factor_weights)
 		
 			# First a barplot
-			barplot!(ax, drug_ids, factor_weights/factor_weights[10], 
+			barplot!(ax, drug_ids, factor_weights, 
 				color=drug_colors, 
 				strokewidth=1,
 			)
@@ -448,7 +410,7 @@ function make_component_plot(k)
 			# Then a scatter plot
 			scatter!(ax, 
 				drugs .+ 0.2rand(length(drugs)) .- 0.1, 
-				min.(W[:, k]/factor_weights[10], upper_lim), 
+				min.(W[:, k], upper_lim), 
 				markersize=5, color=:black
 			)
 			
@@ -489,29 +451,19 @@ end
 make_component_plot(kj)
 
 # ╔═╡ 2be3226d-cbbc-4645-a394-6980f6620114
-for _k in 1:size(Wj, 2)
-	_K = size(Wj, 2)
-	
-	TiffImages.save(
-		joinpath(DATAPATH, "joint_fos_$(_K)_$(_k).tif"), 
-		Images.Gray.(make_3d(Hj[:, _k]))
-	)
+# for k in 1:size(Wj, 2)
+# 	K = size(Wj, 2)
 
-	save(
-		joinpath(DATAPATH, "joint_weights_$(_K)_$(_k).png"),
-		make_fos_fig(48, _k, Wj, Hj, magsj)
-	)
+# 	save(
+# 		joinpath(DATAPATH, "joint_weights_$(K)_$(k).png"),
+# 		make_fos_fig(48, k, Wj, Hj, magsj)
+# 	)
 
-	save(
-		joinpath(DATAPATH, "joint_behavior_$(_K)_$(_k).png"),
-		make_component_plot(_k)
-	)
-
-	MAT.matwrite(
-		joinpath(DATAPATH, "joint_weights.mat"),
-		Dict("W" => Wj, "drugs" => drugs)
-	)
-end
+# 	save(
+# 		joinpath(DATAPATH, "joint_behavior_$(K)_$(k).png"),
+# 		make_component_plot(k)
+# 	)
+# end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -2071,22 +2023,14 @@ version = "3.5.0+0"
 # ╠═e3b5b96d-adf1-47f5-8abd-c3746be1d569
 # ╠═0ba9b019-cdea-4fd1-a539-7e75aefa387e
 # ╠═e96bffc8-7cb1-43a4-974c-bce6ed855396
-# ╠═61e977fa-c7ac-4170-b6ca-caaecf0f0f74
-# ╠═7c78959d-452f-420f-b636-2ce35fbf49bc
-# ╠═7d01be1f-3851-49ef-8328-4718dd4bc8d2
-# ╠═4486c559-5fa1-4765-b36a-e30f0caca518
-# ╠═e7ff1122-4f6b-4761-9ea3-c411533054c4
-# ╠═606f0574-6f4a-4c49-89d8-9e61069ec4d5
-# ╠═b9bb9c44-4245-44da-8707-b566110d7c37
 # ╟─45352a9d-ed02-44e5-9cce-1d3971cf2ab8
 # ╠═b645f4c4-197e-4fcf-8697-2e7645148370
+# ╠═756c0d8c-3407-44eb-88ff-0f461fac46d4
+# ╠═c9660888-a1b3-4e69-9fb2-dbbee6d189db
 # ╠═c7d308df-d663-4a52-9568-0878b4c41101
 # ╠═0d831637-07e3-4b9e-b60a-2678885bcd82
 # ╠═55308b90-df25-403a-b93b-e632a03c7fe4
-# ╠═5971c043-db84-4fbe-b5b5-cd8d371bab13
 # ╠═fcc15851-5968-4d41-8e8d-9d3215f3a715
-# ╟─7979991b-7a26-41ce-9e4f-056bf8fce687
-# ╠═e8871eef-61bd-4e47-b5d2-c587e40d28c9
 # ╟─27167f42-41a8-4329-8d73-2e485a3381b7
 # ╠═a9f2a2b9-465f-4ed4-aaca-7ababbeb519e
 # ╠═f4ab4a90-a81b-4047-a8f7-0a3908af498d
@@ -2111,37 +2055,35 @@ version = "3.5.0+0"
 # ╠═1c139673-07e6-4780-8dff-07e82e520e80
 # ╠═ca13d100-dc82-4a3a-8eb2-55dbad21c49a
 # ╟─8cc3ff32-4b88-43e3-b78a-c97603921fce
-# ╠═7dc4e4d6-a47a-400e-abe3-b9d12e90119c
-# ╠═d922ace8-3e88-4496-96e6-8e68a5bee6fd
 # ╠═739572e0-dea1-4e72-ae39-123a8fcd950f
 # ╟─4832c657-2ccc-45de-a63f-4e735ee63cbc
 # ╠═3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 # ╠═63bf92ae-cfb3-4576-b9da-ad801c164e7c
 # ╠═67b8ae42-12bf-44c7-b27b-4db2cc68c984
-# ╠═68fb3c73-411c-4fa6-a339-c17e9bef1287
 # ╠═2245409b-15ee-44bd-9620-b54a4ed2b16a
-# ╟─ebd371e8-063a-4bae-be10-56e6d35ee5f9
+# ╠═ebd371e8-063a-4bae-be10-56e6d35ee5f9
 # ╠═8081fca2-e919-49f4-9551-a11cbbbea24f
+# ╠═827dde61-4673-4d77-b6c6-83c8d3d1f99a
+# ╠═315eaf0a-9d56-408c-93d5-b02a6c460681
 # ╠═8a9483a1-3a19-48ed-a702-a789704e8137
-# ╠═be2186db-92e1-45b8-b842-d10632ea2fd7
-# ╠═bb4e52b0-f982-4ec0-a1da-8428a80d6453
-# ╠═41f9d198-0d8a-4dda-bd72-0c76afa43d5b
-# ╠═8cb1e494-2d8f-4d07-a112-35ac218f4aa0
+# ╠═4d069249-9e20-4ecb-a7b1-0d5d1bc9cbe7
+# ╠═43a567d5-4585-46f0-8b1e-27356de27e25
+# ╠═9b121126-38f2-4d09-a2db-4e0d73e8497b
+# ╟─41f9d198-0d8a-4dda-bd72-0c76afa43d5b
+# ╟─8cb1e494-2d8f-4d07-a112-35ac218f4aa0
 # ╠═aeb55883-986a-46a8-9b33-82e542d9247b
 # ╠═ee8ce46e-2cba-4e1e-a4ad-942559b92691
 # ╠═b60dc0ac-b01b-4e6a-87f2-e896db5e8583
 # ╠═c5167799-af15-4043-9050-00f874f7aec5
 # ╠═0682a20e-25ae-4c60-9872-4f186835b0bb
 # ╠═00ae330d-d572-4af3-942f-935a012ad2c1
-# ╠═55acf4b8-4f26-49a2-936b-010689d257a5
+# ╠═ba6ca2c3-44ba-4fae-8c64-2536a7903095
+# ╠═5dae560a-f121-44cc-9667-9871d0a4758a
+# ╠═d3f9b0fd-d397-40da-ae1e-52b68f2f6daa
 # ╟─a106f966-58cb-4c36-bb82-84813df2b80b
-# ╠═8f583592-5aec-44e5-a053-4e177ab4b940
 # ╟─1575464e-b40a-4076-a18b-a7dca4e3d080
 # ╠═6ffbccdd-4764-4b45-b1f3-8ca288ea9a32
 # ╠═77afc743-edbb-45ac-b1b7-d185676bd1f5
-# ╠═315eaf0a-9d56-408c-93d5-b02a6c460681
-# ╠═756c0d8c-3407-44eb-88ff-0f461fac46d4
-# ╠═c9660888-a1b3-4e69-9fb2-dbbee6d189db
 # ╠═95ef2b80-29c0-4405-8a01-681c3e3acdd4
 # ╠═d96c619d-4355-4aad-b78a-01e8cc21fdb0
 # ╠═0bc3165f-c23f-45fe-b264-e5213016b696

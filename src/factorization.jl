@@ -1,59 +1,5 @@
 # For fitting matrix factorizations (quickly)
 
-abstract type AbstractLoss end
-
-(l::AbstractLoss)(x) = compute(l, x)
-
-function gradient(l::AbstractLoss, x)
-    dx = similar(x)
-    gradient!(l, dx, x)
-    return dx
-end
-
-
-
-
-mutable struct SquareLoss <: AbstractLoss
-    weight
-end
-
-compute(l::SquareLoss, x) = (l.weight / length(x)) * sum(x -> x^2, x)
-
-function gradient!(l::SquareLoss, dx, x)
-    @. dx = 2 * (l.weight / length(x)) * x
-    return dx
-end
-
-
-
-
-mutable struct AbsoluteLoss <: AbstractLoss
-    weight
-end
-
-compute(l::AbsoluteLoss, x) = (l.weight / length(x)) * sum(abs, x)
-
-function gradient!(l::AbsoluteLoss, dx, x)
-    @. dx = (l.weight / length(x)) * sign(x)
-    return dx
-end
-
-
-
-
-mutable struct MaskedLoss <: AbstractLoss
-    base_loss
-    mask
-end
-
-compute(l::MaskedLoss, x) = compute(l.base_loss, x .* l.mask) * (length(x) / sum(l.mask))
-
-function gradient!(l::MaskedLoss, dx, x)
-    @. dx = x * l.mask
-    gradient!(l.base_loss, dx, dx)
-    return dx * (length(x) / sum(l.mask))
-end
-
 
 
 
@@ -92,32 +38,32 @@ end
 """
 function projected_gradient_descent(
     model::AbstractFactorization;
-    #η=1f0,
     num_iters=10,
     params=nothing,
     verbose=false,
-    #adaptive_steps=true,
     step_inc=Float32(1.05),
     step_dec=Float32(0.7),
     λ1=0f0,
     λ2=0f0,
-    lower=1f-5,
+    constr=nothing,
     opt=AdpativeDescent(1f0),
 )
     TOL = 1f-5
 
-    tupelize(x) = typeof(x) <: Real ? Tuple(x for _ in params) : x
+    tupelize(x) = typeof(x) <: Tuple ? x : Tuple(x for _ in params)
 
     params = isnothing(params) ? initialize_random(model) : params
-    lower = tupelize(lower)
+
+    opt = tupelize(opt)
+    constr = tupelize(constr)
     λ1 = tupelize(λ1)
     λ2 = tupelize(λ2)
 
     @assert length(λ1) == length(λ2) == length(params)
 
     # Project initialization
-    for (l, p) in zip(lower, params)
-        @. p = max(p, l)
+    for (c, p) in zip(constr, params)
+        project!(c, p)
     end
 
     loss_hist = []
@@ -132,7 +78,11 @@ function projected_gradient_descent(
         # Compute residuals and loss
         r = residual!(model, r, params)
         l = loss(model, params, r)
+        l += sum([λ1p*norm(p, 1) + 2*λ2p*norm(p, 2)^2 for (p, λ1p, λ2p) in zip(params, λ1, λ2)])
         push!(loss_hist, l)
+
+        #verbose && println(l)
+
 
         # Update step size
         if (iter >= 2) && (loss_hist[end] < (1 - TOL) * loss_hist[end-1])
@@ -146,17 +96,16 @@ function projected_gradient_descent(
         grads = gradients(model, params, r, dr)
 
         # Gradient update
-        for (p, dp, λ1p, λ2p) in zip(params, grads, λ1, λ2)
+        for (opt_p, p, dp, λ1p, λ2p) in zip(opt, params, grads, λ1, λ2)
             # Apply L2/L1 regularization
             @. dp += λ2p * p
             @. dp += λ1p * sign.(p)
-            update!(opt, p, dp)
-            #@. p = p - η*(dp / (norm(dp) + TOL))
+            update!(opt_p, p, dp)
         end
 
         # Projection
-        for (l, p) in zip(lower, params)
-            @. p = max(p, l)
+        for (c, p) in zip(constr, params)
+            project!(c, p)
         end
     end
 
@@ -164,6 +113,9 @@ function projected_gradient_descent(
 
     return params, loss_hist
 end
+
+
+
 
 mutable struct AdaptiveDescent
     η

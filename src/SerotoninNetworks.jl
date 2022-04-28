@@ -19,6 +19,7 @@ using Tullio: @tullio
 # Algorithms
 import Flux
 import Flux: update!
+using Flux: RMSProp
 
 
 # ===
@@ -39,8 +40,11 @@ export voxelize, normalized_bincount
 # Factorizations
 export predict
 export MatrixFactorization, TensorFactorization, CollectiveFactorization
+
 export SquareLoss, AbsoluteLoss, MaskedLoss
-export projected_gradient_descent, AdaptiveDescent
+export NonNeg, Simplex, ColumnSimplex
+
+export projected_gradient_descent, AdaptiveDescent, RMSProp, MirrorDescent
 export Flux
 
 
@@ -63,6 +67,7 @@ CFOS_DIMS = (354, 378, 320)
 include("utils.jl")
 include("files.jl")
 include("mouse.jl")
+include("atoms.jl")
 include("factorization.jl")
 
 end

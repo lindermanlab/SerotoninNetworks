@@ -1,7 +1,10 @@
+# To run
+# julia factorize.jl CONFIG_MY_CONFIG
+
 include("util.jl")
 include("config.jl")
 
-cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BRAIN_SPARSE_SIMPLEX
+cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 @show cfg.name, cfg.id
 Random.seed!(cfg.seed)
 

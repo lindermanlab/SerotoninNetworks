@@ -5,6 +5,7 @@ DIR_DATA = joinpath(@__DIR__, "../data/")
 
 # Drug
 PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
+PATH_IDS = joinpath(DIR_DATA, "final_ids.csv")
 
 # Fos
 PATH_CFOS = joinpath(DIR_DATA, "cfos")
@@ -21,8 +22,8 @@ PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
 """
 """
 function get_all_ids()
-    files = filter(f -> endswith(f, "_cat_pts.csv"), readdir(PATH_CFOS))
-    return map(f -> parse(Int, f[1:3]), files)
+    df = DataFrame(CSV.File(PATH_IDS))
+    return df.id
 end
 
 

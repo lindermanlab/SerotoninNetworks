@@ -356,7 +356,7 @@ md"""
 import MAT
 
 # ╔═╡ ba6ca2c3-44ba-4fae-8c64-2536a7903095
-MAT.matwrite(joinpath(DATAPATH, "joint_data.mat"), Dict("factors" => joint_results[:θ]))
+MAT.matwrite(joinpath(DATAPATH, "factor_results", "joint_data.mat"), Dict("factors" => joint_results[:θ]))
 
 # ╔═╡ 95ef2b80-29c0-4405-8a01-681c3e3acdd4
 moseq_groups = h5open("../../data/behaviour/syllable_cluster.h5") do fid
@@ -453,14 +453,14 @@ make_component_plot(kj)
 # ╔═╡ 2be3226d-cbbc-4645-a394-6980f6620114
 # for k in 1:size(Wj, 2)
 # 	K = size(Wj, 2)
-
+#   mkpath(joinpath(DATAPATH, "factor_results"))
 # 	save(
-# 		joinpath(DATAPATH, "joint_weights_$(K)_$(k).png"),
+# 		joinpath(DATAPATH, "factor_results/joint_weights_$(K)_$(k).png"),
 # 		make_fos_fig(48, k, Wj, Hj, magsj)
 # 	)
 
 # 	save(
-# 		joinpath(DATAPATH, "joint_behavior_$(K)_$(k).png"),
+# 		joinpath(DATAPATH, "factor_results/joint_behavior_$(K)_$(k).png"),
 # 		make_component_plot(k)
 # 	)
 # end

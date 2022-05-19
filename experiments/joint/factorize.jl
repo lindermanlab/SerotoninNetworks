@@ -5,85 +5,102 @@ include("util.jl")
 include("config.jl")
 
 cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
-@show cfg.name, cfg.id
-Random.seed!(cfg.seed)
+
+
+
+function run(cfg)
+    @show cfg.name, cfg.id
+    @show cfg.λ1
+    Random.seed!(cfg.seed)
 
 
 
 
 
-# =====
-# Load fos data
-# =====
-Xf, Mf_train, Mf_obs = get_fos_data(; 
-    log_transform=cfg.log_neural,
-    should_center=cfg.center_neural,
-    standardize_voxel_weights=cfg.standardize_neural, 
-    hidden_pc=cfg.hidden_pc
-)
-Mf = Mf_train .* Mf_obs
+    # =====
+    # Load fos data
+    # =====
+    Xf, Mf_train, Mf_obs = get_fos_data(; 
+        log_transform=cfg.log_neural,
+        should_center=cfg.center_neural,
+        standardize_voxel_weights=cfg.standardize_neural, 
+        hidden_pc=cfg.hidden_pc,
+    )
+    if cfg.wf == 0
+        Xf = Xf[:, 1:1]
+        Mf_train = Mf_train[:, 1:1]
+        Mf_obs = Mf_obs[:, 1:1]
+    end
+    Mf = Mf_train .* Mf_obs
 
 
 
 
-# =====
-# Load behavioral data
-# =====
-Xb, Mb = get_behavioral_data(; 
-    num_epoch=cfg.num_epoch, 
-    num_position=cfg.num_position, 
-    should_center=cfg.center_behavior, 
-    hidden_pc=cfg.hidden_pc,
-)
+    # =====
+    # Load behavioral data
+    # =====
+    Xb, Mb = get_behavioral_data(; 
+        num_epoch=cfg.num_epoch, 
+        num_position=cfg.num_position, 
+        should_center=cfg.center_behavior, 
+        hidden_pc=cfg.hidden_pc,
+    )
 
 
 
 
-# =====
-# Set up joint model
-# =====
-model_f = MatrixFactorization(Xf, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf))
-model_b = TensorFactorization(Xb, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wb), Mb))
+    # =====
+    # Set up joint model
+    # =====
+    model_f = MatrixFactorization(Xf, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf))
+    model_b = TensorFactorization(Xb, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wb), Mb))
 
-dims = [[1, 2], [1, 3, 4, 5]]  
-model = CollectiveFactorization([model_f, model_b], dims)
-
-
-
-
-# =====
-# Solve joint model
-# =====
-alg_params = (opt=cfg.opt, num_iters=cfg.num_iters, constr=cfg.constr, λ1=cfg.λ1, λ2=cfg.λ2, verbose=true)
-@time θ, history = projected_gradient_descent(model; alg_params...)
+    dims = [[1, 2], [1, 3, 4, 5]]  
+    model = CollectiveFactorization([model_f, model_b], dims)
 
 
 
 
-# =====
-# Report variance explained
-# =====
-R = SerotoninNetworks.residual(model, θ)
-get_error(R, X, M) = norm(M .* R)^2 / norm(M .* X)^2
-err = (
-    ftr=get_error(R[1], Xf, Mf), 
-    fte=get_error(R[1], Xf, Mf_obs .* (1 .- Mf_train)), 
-    btr=get_error(R[2], Xb, Mb), 
-    bte=get_error(R[2], Xb, 1 .- Mb)
-)
-println("Fos Train Error: $(err.ftr)")
-println("Fos Test Error: $(err.fte)")
-println("Behavior Train Error: $(err.btr)")
-println("Behavior Test Error: $(err.bte)")
-
-@show history[end-4:end]
+    # =====
+    # Solve joint model
+    # =====
+    alg_params = (opt=cfg.opt, num_iters=cfg.num_iters, constr=cfg.constr, λ1=cfg.λ1, λ2=cfg.λ2, verbose=true)
+    @time θ, history = projected_gradient_descent(model; alg_params...)
 
 
 
 
-# =====
-# Save results
-# =====
-results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
-bson(fos_factor_results_path(cfg.name); results...)
+    # =====
+    # Report variance explained
+    # =====
+    R = SerotoninNetworks.residual(model, θ)
+    get_error(R, X, M) = norm(M .* R)^2 / norm(M .* X)^2
+    err = (
+        ftr=get_error(R[1], Xf, Mf), 
+        fte=get_error(R[1], Xf, Mf_obs .* (1 .- Mf_train)), 
+        btr=get_error(R[2], Xb, Mb), 
+        bte=get_error(R[2], Xb, 1 .- Mb)
+    )
+    println("Fos Train Error: $(err.ftr)")
+    println("Fos Test Error: $(err.fte)")
+    println("Behavior Train Error: $(err.btr)")
+    println("Behavior Test Error: $(err.bte)")
 
+    @show history[end-4:end]
+
+
+
+
+    # =====
+    # Save results
+    # =====
+    results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
+    bson(fos_factor_results_path(cfg.name); results...)
+end
+
+
+if typeof(cfg) <: Array
+    run.(cfg)
+else
+    run(cfg)
+end

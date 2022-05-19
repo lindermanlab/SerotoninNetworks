@@ -8,6 +8,7 @@ sk = ScikitLearn
 
 @sk_import linear_model: LogisticRegression
 
+TRAIN_FOLD_SEEDS = 1:3
 
 
 
@@ -22,14 +23,15 @@ function get_models()
 end
 
 function get_training_folds(y)
-    return append!([StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in 1:3]...)
+    return append!([StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in TRAIN_FOLD_SEEDS]...)
 end
 
 function train_classifier(
     X, y;
-    models=get_models(), 
+    get_models=get_models, 
     score=accuracy_score, 
 )
+    models = get_models()
     folds = get_training_folds(y)
 
     train_scores = zeros(length(models), length(folds))
@@ -49,7 +51,7 @@ function train_classifier(
         end
     end
 
-    return train_scores, test_scores
+    return models, train_scores, test_scores
 end
 
 

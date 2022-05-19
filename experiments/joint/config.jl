@@ -56,3 +56,20 @@ CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
     λ1 = (0, 0, 0f0, 0, 0),
     λ2 = (0f0, 0, 0, 0, 0),
 )
+
+_behavior_params [
+    (λ1, seed)
+    for λ1 in 10 .^ (-5.0 : 1.0 : 5.0),
+    for seed in 1:3
+]
+
+CONFIG_BEHAVIOR = [make_config(
+    name = "behavior_$(ind)",
+    id = "6",
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 10f0, λ, 0, 0),
+    λ2 = (1f2, 0, 0, 0, 0),
+    wf = 0,
+    num_iters = 20,
+    seed = seed,
+) for (ind, (λ, seed)) in enumerate(_behavior_params)]

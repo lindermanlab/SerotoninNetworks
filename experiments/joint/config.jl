@@ -1,4 +1,3 @@
-
 CONFIG_BASE = (
     seed = 0,
     name = "joint_bd",
@@ -57,19 +56,37 @@ CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
     λ2 = (0f0, 0, 0, 0, 0),
 )
 
-_behavior_params [
-    (λ1, seed)
-    for λ1 in 10 .^ (-5.0 : 1.0 : 5.0),
-    for seed in 1:3
-]
+CONFING_OPT_BEHAVIOR = make_config(
+    name = "optimal_behavior",
+    id = "10",
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 10f0, 0, 0, 0),
+    λ2 = (1f2, 0, 0, 0, 0),
+    wf = 0,
+    K = 1000,
+    num_iters = 30,
+)
 
-CONFIG_BEHAVIOR = [make_config(
+# Set the behavior params, this includes, k, λ, and the seed.
+_behavior_params = [
+    (λ1, seed, k)
+    for λ1 in 10 .^ (-5.0 : 3.0: 5.0)
+    for seed in 0:0
+    for k in 500:500:1000
+]
+# This is an array of parameters, with the goal to find optimzed λ values.
+CONFIG_BEHAVIOR = [ make_config(
     name = "behavior_$(ind)",
     id = "6",
     constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
-    λ1 = (0, 10f0, λ, 0, 0),
+    # Dynamically change L1
+    λ1 = (0, 10f0, 0, 0, 0),
     λ2 = (1f2, 0, 0, 0, 0),
+    # set wf to zero to run only on the behaviors
     wf = 0,
-    num_iters = 20,
+    num_iters = 30,
     seed = seed,
-) for (ind, (λ, seed)) in enumerate(_behavior_params)]
+    K = k,
+    #opt = ADAM(1f-1),
+
+) for (ind, (λ, seed, k)) in enumerate(_behavior_params)]

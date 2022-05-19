@@ -1,4 +1,5 @@
 using Pkg 
+#Pkg.add("Flux") # not sure if this is the best way to do this.
 Pkg.activate(joinpath(@__DIR__, "../../dev/"))
 
 using BSON
@@ -6,8 +7,12 @@ using StatsBase: mean
 using LinearAlgebra: norm
 using Random
 
+# addition of new opt algo
+# using Flux: ADAM uncomment when using the ADAM algo
+
 using Revise
 using SerotoninNetworks
+
 
 DATAPATH = joinpath(@__DIR__, "../../data/")
 

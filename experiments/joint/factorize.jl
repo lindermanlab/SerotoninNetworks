@@ -11,11 +11,8 @@ cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 function run(cfg)
     @show cfg.name, cfg.id
     @show cfg.λ1
+    @show cfg.K
     Random.seed!(cfg.seed)
-
-
-
-
 
     # =====
     # Load fos data
@@ -33,9 +30,6 @@ function run(cfg)
     end
     Mf = Mf_train .* Mf_obs
 
-
-
-
     # =====
     # Load behavioral data
     # =====
@@ -46,9 +40,6 @@ function run(cfg)
         hidden_pc=cfg.hidden_pc,
     )
 
-
-
-
     # =====
     # Set up joint model
     # =====
@@ -58,17 +49,11 @@ function run(cfg)
     dims = [[1, 2], [1, 3, 4, 5]]  
     model = CollectiveFactorization([model_f, model_b], dims)
 
-
-
-
     # =====
     # Solve joint model
     # =====
     alg_params = (opt=cfg.opt, num_iters=cfg.num_iters, constr=cfg.constr, λ1=cfg.λ1, λ2=cfg.λ2, verbose=true)
     @time θ, history = projected_gradient_descent(model; alg_params...)
-
-
-
 
     # =====
     # Report variance explained
@@ -88,15 +73,14 @@ function run(cfg)
 
     @show history[end-4:end]
 
-
-
-
     # =====
     # Save results
     # =====
     results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
     bson(fos_factor_results_path(cfg.name); results...)
+
 end
+
 
 
 if typeof(cfg) <: Array

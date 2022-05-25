@@ -78,7 +78,7 @@ function projected_gradient_descent(
         # Compute residuals and loss
         r = residual!(model, r, params)
         l = loss(model, params, r)
-        l += sum([λ1p*norm(p, 1) + 2*λ2p*norm(p, 2)^2 for (p, λ1p, λ2p) in zip(params, λ1, λ2)])
+        l += sum([λ1p*norm(p, 1) + (1/2)*λ2p*norm(p, 2)^2 for (p, λ1p, λ2p) in zip(params, λ1, λ2)])
         push!(loss_hist, l)
 
         #verbose && println(l)

@@ -1,5 +1,5 @@
 using Pkg 
-#Pkg.add("Flux") # not sure if this is the best way to do this.
+Pkg.add("Flux") # not sure if this is the best way to do this.
 Pkg.activate(joinpath(@__DIR__, "../../dev/"))
 
 using BSON
@@ -8,7 +8,7 @@ using LinearAlgebra: norm
 using Random
 
 # addition of new opt algo
-# using Flux: ADAM uncomment when using the ADAM algo
+using Flux: ADAM #uncomment when using the ADAM algo
 
 using Revise
 using SerotoninNetworks
@@ -50,6 +50,11 @@ function get_behavioral_data(; num_epoch, num_position, should_center, hidden_pc
         saline_behavior = mean(Xb[drugs .== 10, :, :, :], dims=1)
         Xb .-= saline_behavior
     end    
+
+    # Optionally flatten
+    if should_flatten
+        Xb = reshape(Xb, m, :)
+    end
 
     # Create mask
     Mb = rand(size(Xb)...) .> hidden_pc

@@ -15,6 +15,7 @@ CONFIG_BASE = (
     log_neural = true,
     center_neural = true,
     standardize_neural = false,
+    flatten = false,
 
     # Model
     K = 25,
@@ -57,6 +58,7 @@ CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
 )
 
 CONFING_OPT_BEHAVIOR = make_config(
+    flatten = true,
     name = "optimal_behavior",
     id = "10",
     constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
@@ -64,15 +66,16 @@ CONFING_OPT_BEHAVIOR = make_config(
     λ2 = (1f2, 0, 0, 0, 0),
     wf = 0,
     K = 1000,
-    num_iters = 30,
+    num_iters =  300,
+    opt = RMSProp(1f-1),
 )
 
 # Set the behavior params, this includes, k, λ, and the seed.
 _behavior_params = [
     (λ1, seed, k)
-    for λ1 in 10 .^ (-5.0 : 3.0: 5.0)
+    for λ1 in 10 .^ (-5.0 : 11.0: 5.0)
     for seed in 0:0
-    for k in 500:500:1000
+    for k in 20:10:300
 ]
 # This is an array of parameters, with the goal to find optimzed λ values.
 CONFIG_BEHAVIOR = [ make_config(
@@ -84,9 +87,10 @@ CONFIG_BEHAVIOR = [ make_config(
     λ2 = (1f2, 0, 0, 0, 0),
     # set wf to zero to run only on the behaviors
     wf = 0,
-    num_iters = 30,
-    seed = seed,
+    num_iters = 50,
+    seed = 0,
     K = k,
-    #opt = ADAM(1f-1),
+    opt = RMSProp(1f-1),
+    flatten = true,
 
 ) for (ind, (λ, seed, k)) in enumerate(_behavior_params)]

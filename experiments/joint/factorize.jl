@@ -7,11 +7,11 @@ include("config.jl")
 cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 
 
-
 function run(cfg)
     @show cfg.name, cfg.id
     @show cfg.λ1
     @show cfg.K
+    @show cfg.flatten
     Random.seed!(cfg.seed)
 
     # =====
@@ -66,25 +66,36 @@ function run(cfg)
         btr=get_error(R[2], Xb, Mb), 
         bte=get_error(R[2], Xb, 1 .- Mb)
     )
+    sparsity = sum(θ[3] .!= 0) / length(θ[3])
     println("Fos Train Error: $(err.ftr)")
     println("Fos Test Error: $(err.fte)")
     println("Behavior Train Error: $(err.btr)")
     println("Behavior Test Error: $(err.bte)")
+    println("NNZ: $(sparsity)")
 
-    @show history[end-4:end]
+    # @show history[end-4:end]
 
     # =====
     # Save results
     # =====
     results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
     bson(fos_factor_results_path(cfg.name); results...)
+    return err.bte
 
 end
 
 
+function main(cfg)
+    errors = Float32[]
+    # wrap in a main
+    if typeof(cfg) <: Array
+        for config in cfg
+            push!(errors, run(config))
+        end
+    else
+        push!(errors, run(cfg))
+    end
+    print(errors)
+end 
 
-if typeof(cfg) <: Array
-    run.(cfg)
-else
-    run(cfg)
-end
+main(cfg)

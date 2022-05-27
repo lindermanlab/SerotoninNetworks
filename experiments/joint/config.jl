@@ -73,24 +73,24 @@ CONFING_OPT_BEHAVIOR = make_config(
 # Set the behavior params, this includes, k, λ, and the seed.
 _behavior_params = [
     (λ1, seed, k)
-    for λ1 in 10 .^ (-5.0 : 11.0: 5.0)
+    for λ1 in 10 .^ (1:1:1)
     for seed in 0:0
     for k in 20:10:300
 ]
 # This is an array of parameters, with the goal to find optimzed λ values.
 CONFIG_BEHAVIOR = [ make_config(
-    name = "behavior_$(ind)",
+    name = "behavior_run_$(ind)",
     id = "6",
     constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
     # Dynamically change L1
     λ1 = (0, 10f0, 0, 0, 0),
-    λ2 = (1f2, 0, 0, 0, 0),
+    λ2 = (1f2,0, 0, 0, 0),
     # set wf to zero to run only on the behaviors
     wf = 0,
     num_iters = 50,
     seed = 0,
     K = k,
-    opt = RMSProp(1f-1),
+    opt = ADAM(1f-1),
     flatten = true,
 
 ) for (ind, (λ, seed, k)) in enumerate(_behavior_params)]

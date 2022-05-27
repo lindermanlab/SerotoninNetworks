@@ -80,22 +80,32 @@ function run(cfg)
     # =====
     results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
     bson(fos_factor_results_path(cfg.name); results...)
-    return err.bte
+    return err.bte , sparsity
 
 end
 
 
+
 function main(cfg)
     errors = Float32[]
+    sparcity = Float32[]
     # wrap in a main
     if typeof(cfg) <: Array
+        # loop through each config and add values
         for config in cfg
-            push!(errors, run(config))
+            error, NMZ = run(config)
+            push!(errors, error)
+            push!(sparcity, NMZ)
         end
     else
-        push!(errors, run(cfg))
+        error, NMZ = run(config)
+        push!(errors, error)
+        push!(sparcity, NMZ)
     end
-    print(errors)
+    println("TEST ERRORS")
+    println(errors)
+    println("SPARCITY")
+    println(sparcity)
 end 
 
 main(cfg)

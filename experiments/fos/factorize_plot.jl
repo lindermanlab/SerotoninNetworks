@@ -505,10 +505,10 @@ function plotForAllK()
 
 	fig = Figure()
 	Axis(fig[1, 1], xlabel = "Values of K", ylabel = "Test Error",
-    title = "Test Error for changing K")
+    title = "Test Error for changing K < 1300")
 	lines(x, Float64.(errors30), color = :green, linewidth = 4, label = "Test Error 30 iterations")
-	lines!(x, Float64.(errors100), color = :mediumblue,linewidth = 4,  label = "Test Error 100 iterations")
-	lines!(x, Float64.(errorsADAM), color = :red3,linewidth = 4,  label = "Test Error 50 iterations (ADAM optimizer)")
+	lines!(x, Float64.(errors100), color = :mediumblue, linewidth = 4,  label = "Test Error 100 iterations")
+	lines!(x, Float64.(errorsADAM), color = :red3, linewidth = 4,  label = "Test Error 50 iterations (ADAM optimizer)")
 	axislegend()
 	current_figure()
 end
@@ -569,6 +569,158 @@ end
 
 # ╔═╡ 0e0d904e-7891-49a2-acba-e14b3891af97
 plotForSmallK()
+
+# ╔═╡ 1a1c20ce-f5f8-427f-b3db-82af6e9821e5
+function plotLambda()
+	xAxis = [1,2,3,4,5,6,7,8,9,10]
+	x = Float64.(xAxis)
+
+
+	# K = 30
+	error50 = [0.7505983, 0.7575279, 0.7585855, 0.79362357, 0.8749909, 0.99293524, 0.9940255, 0.9941372, 0.9941488, 0.9941499]
+	
+	error50train = [0.6332979, 0.6278, 0.659313123, 0.728741 , 0.85968, .992850, 0.9940255, 0.9941372, 0.9941488, 0.9941499]
+
+	nonZero50 = [0.728, 0.658, 0.45933333, 0.222, 0.09, 0.014, 0.013333334, 0.0053333333, 0.004, 0.004] 
+
+	error300 = [0.9477384, 1.082734, 0.8318603, 0.9380298, 0.8100503, 0.9999991, 1.0, 1.0, 1.0, 1.0]
+
+	error300train = [0.467723, 0.466609514, 0.47973, 0.5589 , 0.7412438, 0.99293524, 0.990, 0.9994, 0.9994, 0.999]
+
+	nonZero300 = [0.762, 0.71666664, 0.538, 0.316, 0.086, 0.009333333, 0.0026666666, 0.002, 0.0026666666, 0.0046666665]
+
+
+	
+	k300by50error = [0.6594371, 0.6770034, 0.74495465, 0.7837658, 0.90451115, 0.9239385, 0.9252564, 0.9253774, 0.92538947, 0.9253907]
+	
+	k300by50nonZero = [0.63626665, 0.45646667, 0.21086666, 0.11093333, 0.048333332, 0.0176, 0.012066667, 0.012, 0.012, 0.012]
+
+	k300by300error = [0.83659023, 0.90575415, 0.8028276, 0.67472506, 0.77325, 0.9214313, 1.0, 1.0, 1.0, 1.0]
+	
+	k300by300train = [0.14435665148484086,0.143856570492788, 0.17695909308811505,0.3499011575849773,0.6119998547753202, 0.9164488100443546,  0.9999999999706426,  0.9999999999706426,  0.9999999999706426,  0.9999999999706426]
+
+	k300by300nonZero = [0.6806, 0.5578, 0.3392, 0.09493333, 0.022466667, 0.006733333, 0.0031333333, 0.0022, 0.0047333334, 0.008466667]
+
+	
+
+
+	K = 300
+	
+	fig2 = Figure()
+	ax = Axis(fig2[1, 1], xlabel = "lambda = 10^x", ylabel = "Test Error vs Non Zero %",
+    title = "Test Error and % Non zero for changing lambda")
+
+	
+	lines!(x, Float64.(error50), color = :darkgreen, linewidth = 4, label = "Test Error 50 iterations")
+
+	lines!(x, Float64.(error50train), color = :green, linewidth = 4, label = "Train Error 50 iterations")
+	
+	lines!(x, Float64.(nonZero50), color = :limegreen, linewidth = 4, label = "Non Zero % for 50 iterations")
+
+	lines!(x, Float64.(error300), color = :darkblue, linewidth = 4, label = "Test Error 300 iterations")
+
+	lines!(x, Float64.(error300train), color = :blue2, linewidth = 4, label = "Train Error 300 iterations")
+	
+	lines!(x, Float64.(nonZero300), color = :skyblue, linewidth = 4, label = "Non Zero % for 300 iterations")
+
+
+	lines!(x, Float64.(k300by300error), color = :darkred, linewidth = 4, label = "Test Error 300 iterations k = 300")
+
+	lines!(x, Float64.(k300by300train), color = :red2, linewidth = 4, label = "Train Error 300 iterations k = 300")
+	
+	lines!(x, Float64.(k300by300nonZero), color = :pink, linewidth = 4, label = "Non Zero % for 300 iterationsk k = 300")
+
+
+	
+	lines!(x, Float64.(k300by50error), color = :darkorange, linewidth = 4, label = "Test Error 50 iterations k = 300")
+
+	lines!(x, Float64.(k300by50nonZero), color = :orange, linewidth = 4, label = "Non Zero % for 50 iterationsk k = 300")
+
+
+	
+	fig2[1, 2] = Legend(fig2, ax, framevisible = false)
+	current_figure()
+
+end
+
+# ╔═╡ dc3b3dd6-70f7-4503-ae5c-b25e48de71d1
+plotLambda()
+
+# ╔═╡ d026b376-d912-439f-adcc-488566c4c1b1
+function plotLambdaShort()
+	xAxis = [1,2,3,4,5,6]
+	x = Float64.(xAxis)
+
+
+	# K = 30
+	error50 = [0.7505983, 0.7575279, 0.7585855, 0.79362357, 0.8749909, 0.99293524]
+	
+	error50train = [0.6332979, 0.6278, 0.659313123, 0.728741 , 0.85968, .992850]
+
+	nonZero50 = [0.728, 0.658, 0.45933333, 0.222, 0.09, 0.014]
+
+	error300 = [0.9477384, 1.082734, 0.8318603, 0.9380298, 0.8100503, 0.9999991]
+
+	error300train = [0.467723, 0.466609514, 0.47973, 0.5589 , 0.7412438, 0.99293524]
+
+	nonZero300 = [0.762, 0.71666664, 0.538, 0.316, 0.086, 0.009333333]
+
+
+	
+	k300by50error = [0.6594371, 0.6770034, 0.74495465, 0.7837658, 0.90451115, 0.9239385]
+	
+	k300by50nonZero = [0.63626665, 0.45646667, 0.21086666, 0.11093333, 0.048333332, 0.0176]
+
+	k300by300error = [0.83659023, 0.90575415, 0.8028276, 0.67472506, 0.77325, 0.9214313]
+	
+	k300by300train = [0.14435665148484086,0.143856570492788, 0.17695909308811505,0.3499011575849773,0.6119998547753202, 0.9164488100443546]
+
+	k300by300nonZero = [0.6806, 0.5578, 0.3392, 0.09493333, 0.022466667, 0.006733333]
+
+	
+
+
+	K = 300
+	
+	fig2 = Figure()
+	ax = Axis(fig2[1, 1], xlabel = "lambda = 10^x", ylabel = "Test Error vs Non Zero %",
+    title = "Test Error and % Non zero for changing lambda")
+
+	
+	lines!(x, Float64.(error50), color = :darkgreen, linewidth = 4, label = "Test Error 50 iterations")
+
+	#lines!(x, Float64.(error50train), color = :green, linewidth = 4, label = "Train Error 50 iterations")
+	
+	lines!(x, Float64.(nonZero50), color = :limegreen, linewidth = 4, label = "Non Zero % for 50 iterations")
+
+	lines!(x, Float64.(error300), color = :darkblue, linewidth = 4, label = "Test Error 300 iterations")
+
+	#lines!(x, Float64.(error300train), color = :blue2, linewidth = 4, label = "Train Error 300 iterations")
+	
+	lines!(x, Float64.(nonZero300), color = :skyblue, linewidth = 4, label = "Non Zero % for 300 iterations")
+
+
+	lines!(x, Float64.(k300by300error), color = :darkred, linewidth = 4, label = "Test Error 300 iterations k = 300")
+
+	#lines!(x, Float64.(k300by300train), color = :red2, linewidth = 4, label = "Train Error 300 iterations k = 300")
+	
+	lines!(x, Float64.(k300by300nonZero), color = :pink, linewidth = 4, label = "Non Zero % for 300 iterationsk k = 300")
+
+
+	
+	lines!(x, Float64.(k300by50error), color = :darkorange, linewidth = 4, label = "Test Error 50 iterations k = 300")
+
+	lines!(x, Float64.(k300by50nonZero), color = :orange, linewidth = 4, label = "Non Zero % for 50 iterationsk k = 300")
+
+
+	
+	fig2[1, 2] = Legend(fig2, ax, framevisible = false)
+	current_figure()
+
+end
+
+# ╔═╡ 9f43797f-354e-4cc7-ad75-71cda641d616
+plotLambdaShort()
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -2195,5 +2347,9 @@ version = "3.5.0+0"
 # ╠═ebf72ed5-1f96-4232-8996-54f451c83eea
 # ╠═15f0afaf-0e97-47ac-8ef8-4707843b306f
 # ╠═0e0d904e-7891-49a2-acba-e14b3891af97
+# ╠═1a1c20ce-f5f8-427f-b3db-82af6e9821e5
+# ╠═dc3b3dd6-70f7-4503-ae5c-b25e48de71d1
+# ╠═d026b376-d912-439f-adcc-488566c4c1b1
+# ╠═9f43797f-354e-4cc7-ad75-71cda641d616
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

@@ -14,11 +14,11 @@ using Revise
 using SerotoninNetworks
 
 
-DATAPATH = joinpath(@__DIR__, "../../data/")
+DATAPATH = joinpath(@__DIR__, "../../data/20-300")
 
-FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
+FOS_DATA = joinpath(joinpath(@__DIR__, "../../data"), "cfos_data.bson")
 
-FOS_FACTOR_RESULTS = joinpath(DATAPATH, "cfos_factorization_results.bson")
+FOS_FACTOR_RESULTS = joinpath(joinpath(@__DIR__, "../../data"), "cfos_factorization_results.bson")
 
 FACTOR_NAMES = (
     "mouse",
@@ -51,10 +51,10 @@ function get_behavioral_data(; num_epoch, num_position, should_center, hidden_pc
         Xb .-= saline_behavior
     end    
 
-    # Optionally flatten
-    if should_flatten
-        Xb = reshape(Xb, m, :)
-    end
+    # # Optionally flatten
+    # if should_flatten
+    #     Xb = reshape(Xb, m, :)
+    # end
 
     # Create mask
     Mb = rand(size(Xb)...) .> hidden_pc

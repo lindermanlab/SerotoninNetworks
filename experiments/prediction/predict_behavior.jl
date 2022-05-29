@@ -297,7 +297,8 @@ make_confusion_plot()
 function plot_acc_for_k()
 	accuracy = []
 	# loop through the accuracies
-	for i in 2:30
+	for i in 1:29
+		
 		k = labels[i]
 		(C,a) = confusion[k]
 		push!(accuracy, round(StatsBase.mean(a), digits=2))
@@ -316,6 +317,7 @@ function plot_acc_for_k()
     title = "Change in Accuracy over changing k")
 
 	lines!(x, Float64.(accuracy), color = :darkgreen, linewidth = 4, label = "Accuracy at iterations = 50")
+	scatter!(x, Float64.(accuracy))
 	fig2[1, 2] = Legend(fig2, ax, framevisible = false)
 	current_figure()
 		

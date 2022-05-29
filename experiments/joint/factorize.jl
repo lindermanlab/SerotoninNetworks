@@ -98,7 +98,7 @@ function main(cfg)
             push!(sparcity, NMZ)
         end
     else
-        error, NMZ = run(config)
+        error, NMZ = run(cfg)
         push!(errors, error)
         push!(sparcity, NMZ)
     end

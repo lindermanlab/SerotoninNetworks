@@ -30,6 +30,7 @@ FACTOR_NAMES = (
     "epoch"
 )
 
+
 fos_factor_results_path(id) = joinpath(DATAPATH, "cfos_factor_results_$(id).bson")
 
 

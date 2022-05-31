@@ -4,11 +4,30 @@
 using Markdown
 using InteractiveUtils
 
+# This Pluto notebook uses @bind for interactivity. When running this notebook outside of Pluto, the following 'mock version' of @bind gives bound variables a default value (instead of an error).
+macro bind(def, element)
+    quote
+        local iv = try Base.loaded_modules[Base.PkgId(Base.UUID("6e696c72-6542-2067-7265-42206c756150"), "AbstractPlutoDingetjes")].Bonds.initial_value catch; b -> missing; end
+        local el = $(esc(element))
+        global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : iv(el)
+        el
+    end
+end
+
 # ╔═╡ 70db7f44-8bba-4cc6-9d03-60b85319f1bd
 using Pkg; Pkg.activate("../../dev")
 
+# ╔═╡ c17b88f1-7d0b-441e-980a-61cee0878614
+using PlutoUI
+
+# ╔═╡ cce4ec3b-931d-4468-8bb3-7b9787434260
+using FileIO
+
 # ╔═╡ e5f85fff-47f6-405b-9d4a-edd3200c2d5a
 using BSON
+
+# ╔═╡ e0248f10-e2a2-4bba-b86a-d7e3d52f52ac
+ using HDF5
 
 # ╔═╡ 488787ff-4f7f-42b5-8462-11e36a473ce6
 using Random
@@ -18,6 +37,9 @@ using LinearAlgebra
 
 # ╔═╡ 38cc281c-124a-44b6-b2da-007f050e60c2
 using SerotoninNetworks
+
+# ╔═╡ fb57e721-91c2-4ae0-b516-c65d3bac66be
+using StatsBase: mean, median
 
 # ╔═╡ 7ae1f8e7-7ddd-4fcd-bf9c-acae1d7488f2
 using CairoMakie
@@ -38,7 +60,7 @@ module tools include("./utils.jl") end
 md"""
 # Analiyze K and Lambda 
 
-We factor behavioral data in order to chose the optimal K and Lambda for generalization.
+We factor behavioral data in order to choose the optimal K and Lambda for generalization.
 """
 
 # ╔═╡ a8a59aa4-a0a4-4745-93ec-9036ed1ab7c5
@@ -231,7 +253,7 @@ md"""
 
 # ╔═╡ b8f4f03c-5a74-4b75-8a2f-cf7f7d019326
 md"""
-We want to minimize both errors and sparsity as we view the graphs above. Also, from a biological standpoint, we do not want to venture into such a large K such that any benefits of looking at behavior will be negated by complexity. With this in mind, we find 300 iterations for k = 30 and lambda = 10^5 to be interesting because the scarcity is very low while maintaining a reasonable test error.
+The goal to minimize errors and maximize sparsity. From a biological standpoint, we do not want to venture into such a large K such that any benefits of looking at behavior will be negated by complexity. With this in mind, we set k = 30 and lambda = 10^5 to be our choice. This is because of how sparce the factors are while maintaining a reasonable test error.
 
 """
 
@@ -240,19 +262,210 @@ md"""
 ## Factors For Chosen K
 """
 
-# ╔═╡ cbf10939-33a4-4190-a2a6-3119e99bde89
+# ╔═╡ cf0bb783-a72a-4b4e-a214-53d1d6b04a74
+md"""
+##### Load Data
+"""
 
+# ╔═╡ 6338577d-2270-49f4-a4c5-4b04af966256
+DATAPATH = joinpath(@__DIR__, "../../data/")
+
+# ╔═╡ cbf10939-33a4-4190-a2a6-3119e99bde89
+data = BSON.load(joinpath(DATAPATH, "cfos_factor_results_inputs.bson"));
+
+# ╔═╡ f3930014-c5b9-4efa-bad9-8517bdc9d11d
+params = data[:params]
+
+# ╔═╡ f342e40b-d818-4354-8255-fefd5ad075a3
+X = data[:X];
+
+# ╔═╡ 96cf8c7a-4426-4a03-9ac4-f3a563bbd9dd
+M = data[:M];
+
+# ╔═╡ 331bfd99-8b6e-4732-87d6-86885f75317c
+K_range = params.K_range
+
+# ╔═╡ 72026c47-96c2-4591-9d38-a10419c73ff9
+drugs = params.drugs
+
+# ╔═╡ 4e1ae2cd-8407-4691-a0f1-3c0bfff579de
+drug_ids = sort(unique(drugs))
+
+# ╔═╡ 5e45e90d-766d-4702-8754-8462bbb10848
+drug_colors = [:darkgreen, :red, :gray][[1, 1, 1, 2, 2, 1, 1, 2, 2, 3]]
+
+# ╔═╡ 548cf2e9-df65-4405-b99a-afc3cac8f68c
+drug_labels = ["2A", "2AC", "2C", "2A", "2C", "1A", "1B", "1A", "1B", "S"]
+
+# ╔═╡ 337ee267-11bc-4b9f-ae71-b033e5d521f5
+drug_order = sortperm(drugs)
+
+# ╔═╡ 931c1a1d-3a29-4963-a6d3-a53cf93b2fa8
+drugs[drug_order]
+
+# ╔═╡ a30b2bd2-1410-4e8f-907f-33c73bef1c79
+dims = params.dims
+
+# ╔═╡ c04df971-f35b-444c-8a6c-a3cf44912931
+md"""
+## Plot Factors
+"""
+
+# ╔═╡ 9b1a2745-2579-4d9f-ae4c-c7e3d28328d1
+function reorder(params...)
+	K = size(params[1], 2)
+	mags = [prod([norm(Wi[:, k]) for Wi in params]) for k in 1:K]
+	factor_order = sortperm(mags, rev=true)
+	return [Wi[:, factor_order] for Wi in params], mags[factor_order]
+end
+
+# ╔═╡ 3cb9bf3c-3f63-484b-8cf0-f14c542ec72d
+function make_3d(hk)
+	c = zeros(params[:num_voxels])
+	c[data[:alive_voxels]] = hk
+	return reshape(c, dims...) / StatsBase.quantile(abs.(hk), 0.999)
+end
+
+# ╔═╡ 93e68fe4-9d23-42be-bc8d-4751659af078
+md"""
+##### ** Change joint_name to test different factors **
+"""
+
+# ╔═╡ c281f0e0-97d5-4f84-8d57-0c1dbf8a56bd
+joint_name = "best_low_k"
+
+# ╔═╡ dfb9a4d4-b296-478c-9007-d56eb2c4e4d3
+joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_$(joint_name).bson"));
+
+# ╔═╡ 91abb6d4-b53d-480e-9cf9-3ba166db4834
+(Wj, Hj, S, E, P), magsj = reorder(joint_results[:θ]...);
+
+# ╔═╡ 125040cf-8245-46c0-bf1f-298cb0befc46
+Hj[:, 1]
+
+# ╔═╡ 9bc12f7b-0683-4db9-a643-3e29d23d329c
+let
+	fig = Figure(resolution=(600, 200))
+	lines!(Axis(fig[1, 1]), Real.(joint_results[:hist])[1:end])
+	fig
+end
+
+# ╔═╡ f4c77aea-dc3f-4110-9c04-6876288b05ba
+K = 30
+
+# ╔═╡ aa2e0c02-db66-41e6-a3fd-c9f5b24375b7
+factor_titles = ["Mouse", "Moseq", "Position", "Epoch"]
+
+# ╔═╡ c043b747-5371-4a58-8ca6-78ed6b774304
+moseq_groups = h5open("../../data/behaviour/syllable_cluster.h5") do fid
+	groups_raw = read(fid["labels"])
+	group_ids_raw = sort(unique(groups_raw))
+
+	map(g -> Dict(group_ids_raw .=> 1:length(group_ids_raw))[g], groups_raw)
+end;
+
+# ╔═╡ ad4372cf-a326-4fa8-8c4d-f6f3bc107892
+factor_labels = [
+	drugs,
+	moseq_groups,
+	nothing,
+	nothing,
+	nothing
+]
+
+# ╔═╡ 037687a8-c2fa-4fa6-80ca-602e64fbe15c
+md"Component (joint): $(@bind kj PlutoUI.Slider(1:K; show_value=true))"
+
+# ╔═╡ 0306630f-0723-4284-bf2a-f342e38aec7f
+md"Slice: $(@bind z PlutoUI.Slider(1:maximum(dims[2]); show_value=true))"
+
+# ╔═╡ 1dae88cc-036b-41f6-9844-535a5b8dc9d8
+function make_component_plot(k)
+	factors = (Wj, S, E, P)
+	mags = [prod([norm(f[:, k]) for f in factors]) for k in 1:size(Wj, 2)]
+	perm = sortperm(mags, rev=true)
+
+	k0 = k
+	k = perm[k]
+
+	f = Figure(resolution=(800, 200), fontsize=8)
+	axes = [Axis(f[1, i], xgridvisible=false, ygridvisible=false) 
+		for i in 1:length(factors)]
+
+	for (ax, W, title, ids) in zip(axes, factors, factor_titles, factor_labels)
+		
+		ax.xticks = [-1000]
+		if isnothing(ids)
+			order = Colon()
+		else
+			order = sortperm(ids)
+		end
+		
+		if title == "Mouse"
+			# Factor plot
+			hidedecorations!(ax, ticks=false, ticklabels=false)
+			factor_weights = [mean(W[drugs .== d, k]) for d in drug_ids]
+			upper_lim = 2*maximum(factor_weights)
+		
+			# First a barplot
+			barplot!(ax, drug_ids, factor_weights, 
+				color=drug_colors, 
+				strokewidth=1,
+			)
+		
+			# Then a scatter plot
+			scatter!(ax, 
+				drugs .+ 0.2rand(length(drugs)) .- 0.1, 
+				min.(W[:, k], upper_lim), 
+				markersize=5, color=:black
+			)
+			
+			ax.xticks = 1:10
+			ax.xtickformat = xs -> drug_labels
+		end
+
+		if title == "Moseq"
+			unique_ids = sort(unique(ids))
+			splits = [findfirst(==(d), ids[order]) for d in unique_ids]
+			splits = [splits; length(ids)]
+			
+			vlines!(ax, splits, color=(:black, 0.5), linewidth=0.5)
+			for (s1, s2) in zip(splits[1:end-1], splits[2:end])
+				vspan!(ax, [s1], [s2])
+			end
+
+			group_names = ["Rear", "Pause", "Dash", "", "Whisk", "Lurch", "", ""]
+
+			ax.xticks = (splits[1:end-1] .+ splits[2:end]) / 2
+			ax.xtickformat = xs -> group_names
+		end
+
+		if title != "Mouse"
+			barplot!(ax, W[order, k], color=:black)
+			xlims!(ax, 0.5, size(W, 1)+0.5)
+		end
+		
+		ax.title = title
+	end
+
+	supertitle = Label(f[0, :], "Component $k, ($k0), $(mags[k])")
+	
+	return f
+end
+
+# ╔═╡ caa20b17-9c96-4746-b797-c53ea49ce51f
+make_component_plot(kj)
 
 # ╔═╡ e46fa341-bec4-4a61-9442-4c8490bd5c79
 md"""
 # Run Prediction To Further Validate K and Lambda
 
-We factor behavioral data in order to chose the optimal K and Lambda for generalization.
+We factor behavioral data in order to validate our optimal choice of K and Lambda for generalization.
 """
 
 # ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 md"""
-### Score Datasets
+### Score and Train Datasets
 """
 
 # ╔═╡ e2969ff4-d52f-41f1-b58d-7f44c1691ed0
@@ -286,9 +499,21 @@ get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
 # 	fig
 # end
 
+# ╔═╡ fa3a4a43-f0dd-4655-8f6c-d3362ec2acc8
+md"""
+# Conclusion
+
+K = 30 Lambda_1 = 10^5 produces sparse enough data while maintaining good error. This is validated in training, the accuracy of 0.48 remains above moseq accuracy of 0.42. Thus, we validated the proposed values for K and Lambda 
+"""
+
+# ╔═╡ 409462fc-884d-4864-9374-09975d97129a
+md"""
+# Data Creation Utils
+"""
+
 # ╔═╡ 716fce5b-bb4a-4acb-b171-16800d890740
 md"""
-## Create Data
+## Create Behavior Data
 """
 
 # ╔═╡ 92fea346-b687-47ed-807c-0c553eddff6c
@@ -346,6 +571,7 @@ md"""
 function get_factors()
 	list_factors = []
 	for index in 1:29
+		# be sure to contain 2-30 folder before running this
 		push!(list_factors, BSON.load("../../data/20-300/cfos_factor_results_behavior_run_$(index).bson")[:θ][1])
 	end
 	return list_factors
@@ -463,7 +689,7 @@ function plot_acc_for_k()
 	ax = Axis(fig2[1, 1], xlabel = "K", ylabel = "Accuracy",
     title = "Change in Accuracy over changing k")
 
-	lines!(x, Float64.(accuracy), color = :darkgreen, linewidth = 4, label = "Accuracy at iterations = 50")
+	lines!(x, Float64.(accuracy), color = :darkgreen, linewidth = 4, label = "ADAM opt")
 	scatter!(x, Float64.(accuracy))
 	fig2[1, 2] = Legend(fig2, ax, framevisible = false)
 	current_figure()
@@ -484,16 +710,20 @@ factors_list = get_factors()
 
 # ╔═╡ Cell order:
 # ╠═70db7f44-8bba-4cc6-9d03-60b85319f1bd
+# ╠═c17b88f1-7d0b-441e-980a-61cee0878614
+# ╠═cce4ec3b-931d-4468-8bb3-7b9787434260
 # ╠═e5f85fff-47f6-405b-9d4a-edd3200c2d5a
+# ╠═e0248f10-e2a2-4bba-b86a-d7e3d52f52ac
 # ╠═488787ff-4f7f-42b5-8462-11e36a473ce6
 # ╠═9b5e5b59-759a-48a7-94f5-4c0c1bb726e4
 # ╠═38cc281c-124a-44b6-b2da-007f050e60c2
 # ╠═385f5b84-cd21-435b-af9c-33676d4b5f70
+# ╠═fb57e721-91c2-4ae0-b516-c65d3bac66be
 # ╠═7ae1f8e7-7ddd-4fcd-bf9c-acae1d7488f2
 # ╠═13ff6a6f-4a4c-4bb6-b1d0-49ecc6a04e5a
 # ╠═1d5f6399-15a4-42ef-9207-1f8cab07290b
 # ╠═713c4727-64bb-4ee4-b94c-6d718aec6f46
-# ╟─3cc2994e-f759-4d12-a6be-2f7916a1b9ee
+# ╠═3cc2994e-f759-4d12-a6be-2f7916a1b9ee
 # ╟─a8a59aa4-a0a4-4745-93ec-9036ed1ab7c5
 # ╟─4452efc3-c911-481a-b2cc-1a48a2c3f668
 # ╟─671ed330-6169-4534-8d7a-dce9fb195aa6
@@ -504,26 +734,58 @@ factors_list = get_factors()
 # ╟─f113c40e-95bb-45ee-b298-df5c7111de41
 # ╟─b5ea5695-7d51-4c35-81aa-1b8bc533f5a7
 # ╠═1658af13-d6ff-45f0-abf7-30cf8481c85a
-# ╠═c34730f1-2764-4baf-a027-1041a6e6b77a
-# ╟─b8f4f03c-5a74-4b75-8a2f-cf7f7d019326
+# ╟─c34730f1-2764-4baf-a027-1041a6e6b77a
+# ╠═b8f4f03c-5a74-4b75-8a2f-cf7f7d019326
 # ╟─d6854005-d5e8-48be-952d-d9f3643ab89e
+# ╟─cf0bb783-a72a-4b4e-a214-53d1d6b04a74
+# ╟─6338577d-2270-49f4-a4c5-4b04af966256
 # ╠═cbf10939-33a4-4190-a2a6-3119e99bde89
+# ╟─dfb9a4d4-b296-478c-9007-d56eb2c4e4d3
+# ╟─91abb6d4-b53d-480e-9cf9-3ba166db4834
+# ╟─f3930014-c5b9-4efa-bad9-8517bdc9d11d
+# ╠═f342e40b-d818-4354-8255-fefd5ad075a3
+# ╠═96cf8c7a-4426-4a03-9ac4-f3a563bbd9dd
+# ╟─331bfd99-8b6e-4732-87d6-86885f75317c
+# ╟─4e1ae2cd-8407-4691-a0f1-3c0bfff579de
+# ╟─72026c47-96c2-4591-9d38-a10419c73ff9
+# ╟─5e45e90d-766d-4702-8754-8462bbb10848
+# ╟─548cf2e9-df65-4405-b99a-afc3cac8f68c
+# ╟─337ee267-11bc-4b9f-ae71-b033e5d521f5
+# ╟─931c1a1d-3a29-4963-a6d3-a53cf93b2fa8
+# ╟─a30b2bd2-1410-4e8f-907f-33c73bef1c79
+# ╟─c04df971-f35b-444c-8a6c-a3cf44912931
+# ╟─9b1a2745-2579-4d9f-ae4c-c7e3d28328d1
+# ╟─3cb9bf3c-3f63-484b-8cf0-f14c542ec72d
+# ╟─9bc12f7b-0683-4db9-a643-3e29d23d329c
+# ╟─125040cf-8245-46c0-bf1f-298cb0befc46
+# ╟─93e68fe4-9d23-42be-bc8d-4751659af078
+# ╠═c281f0e0-97d5-4f84-8d57-0c1dbf8a56bd
+# ╟─f4c77aea-dc3f-4110-9c04-6876288b05ba
+# ╟─aa2e0c02-db66-41e6-a3fd-c9f5b24375b7
+# ╟─c043b747-5371-4a58-8ca6-78ed6b774304
+# ╟─ad4372cf-a326-4fa8-8c4d-f6f3bc107892
+# ╟─037687a8-c2fa-4fa6-80ca-602e64fbe15c
+# ╟─0306630f-0723-4284-bf2a-f342e38aec7f
+# ╠═caa20b17-9c96-4746-b797-c53ea49ce51f
+# ╟─1dae88cc-036b-41f6-9844-535a5b8dc9d8
 # ╟─e46fa341-bec4-4a61-9442-4c8490bd5c79
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
-# ╟─a667f215-a073-4874-886d-ae04447ae749
+# ╠═a667f215-a073-4874-886d-ae04447ae749
 # ╟─e2969ff4-d52f-41f1-b58d-7f44c1691ed0
-# ╠═88bb0010-1d00-41e7-9e68-9c3f51ec5c75
+# ╟─88bb0010-1d00-41e7-9e68-9c3f51ec5c75
 # ╠═f91b8212-bc00-4413-9a7d-407b95a0780a
-# ╠═d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
-# ╠═69dd42c8-9aea-4335-8c26-4b6a9b6f64f5
-# ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
+# ╟─d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+# ╟─69dd42c8-9aea-4335-8c26-4b6a9b6f64f5
+# ╟─39722f9f-ccbe-46d6-85af-513463ebc9fa
 # ╟─fb40f084-63de-4847-b7a8-184f600d319f
-# ╠═4b5a1953-e054-4859-aebd-6f111133ecb2
+# ╟─4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╠═47233608-1d40-44fb-b35a-f5786bd8010c
 # ╠═35c4d141-e5ca-44f0-8700-ddc0a4f31a71
 # ╟─b2d70afa-105f-48c9-9b98-efd2cac9c627
+# ╟─fa3a4a43-f0dd-4655-8f6c-d3362ec2acc8
+# ╟─409462fc-884d-4864-9374-09975d97129a
 # ╟─716fce5b-bb4a-4acb-b171-16800d890740
-# ╠═66f59112-85f5-44c4-8309-b5215a48acdb
+# ╟─66f59112-85f5-44c4-8309-b5215a48acdb
 # ╠═4d293e55-1af0-4304-8bf6-64f33b9fc9b4
 # ╠═5edd6e53-b983-45d6-8c91-62cdad350b85
 # ╠═92fea346-b687-47ed-807c-0c553eddff6c
@@ -535,10 +797,10 @@ factors_list = get_factors()
 # ╠═de62aa0e-4ee5-4629-8e8b-5e0a24d6dc6e
 # ╠═bd706862-a663-49d5-978b-425212943e56
 # ╠═ae3f1e96-9493-416f-90ff-16ee653e485d
-# ╠═c2d787ab-d66a-4f1f-a639-7901b7238954
+# ╟─c2d787ab-d66a-4f1f-a639-7901b7238954
 # ╠═f09e6416-2916-4ddd-8d6a-ddccadbb375a
 # ╠═081a3409-ba1e-4d9d-ba6b-898dd1c8e88a
 # ╟─073e7c09-2541-4208-bf08-79dca6e24edb
 # ╠═ccc54e52-f188-4626-b47b-735439426072
-# ╠═83683443-eeae-48c6-a822-4ea2a8ce5e24
+# ╟─83683443-eeae-48c6-a822-4ea2a8ce5e24
 # ╠═08bb1a53-36c4-44dc-bf0c-cd85d184bef6

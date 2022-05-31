@@ -83,11 +83,11 @@ CONFIG_BEHAVIOR = [ make_config(
     id = "6",
     constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
     # Dynamically change L1
-    λ1 = (0, 10f0, 0, 0, 0),
+    λ1 = (0, 10f0, 100000, 0, 0),
     λ2 = (1f2,0, 0, 0, 0),
     # set wf to zero to run only on the behaviors
     wf = 0,
-    num_iters = 50,
+    num_iters = 200,
     seed = 0,
     K = k,
     opt = ADAM(1f-1),

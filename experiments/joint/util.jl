@@ -14,7 +14,9 @@ using Revise
 using SerotoninNetworks
 
 
-DATAPATH = joinpath(@__DIR__, "../../data/20-300")
+DATAPATH = joinpath(@__DIR__, "../../data")
+
+ALT_DATAPATH = joinpath(@__DIR__, "../../data/20-300")
 
 FOS_DATA = joinpath(joinpath(@__DIR__, "../../data"), "cfos_data.bson")
 

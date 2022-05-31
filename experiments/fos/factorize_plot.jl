@@ -215,7 +215,7 @@ function make_3d(hk)
 end
 
 # ╔═╡ 315eaf0a-9d56-408c-93d5-b02a6c460681
-joint_name = "optimal_behavior"
+joint_name = "best_low_k"
 
 # ╔═╡ 756c0d8c-3407-44eb-88ff-0f461fac46d4
 joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_$(joint_name).bson"));

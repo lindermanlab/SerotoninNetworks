@@ -231,7 +231,7 @@ md"""
 
 # ╔═╡ b8f4f03c-5a74-4b75-8a2f-cf7f7d019326
 md"""
-We want to minimize both errors and sparsity as we view the graphs above. Also, from a biological standpoint, we do not want to venture into such a large K such that any benefits of looking at behavior will be negated by complexity.
+We want to minimize both errors and sparsity as we view the graphs above. Also, from a biological standpoint, we do not want to venture into such a large K such that any benefits of looking at behavior will be negated by complexity. With this in mind, we find 300 iterations for k = 30 and lambda = 10^5 to be interesting because the scarcity is very low while maintaining a reasonable test error.
 
 """
 

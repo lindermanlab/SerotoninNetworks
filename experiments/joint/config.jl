@@ -59,15 +59,15 @@ CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
 
 CONFING_OPT_BEHAVIOR = make_config(
     flatten = true,
-    name = "optimal_behavior",
+    name = "best_low_k",
     id = "10",
     constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
-    λ1 = (0, 10f0, 0, 0, 0),
+    λ1 = (0, 10f0, 100000, 0, 0),
     λ2 = (1f2, 0, 0, 0, 0),
     wf = 0,
-    K = 1000,
+    K = 30,
     num_iters =  300,
-    opt = RMSProp(1f-1),
+    opt = ADAM(1f-1),
 )
 
 # Set the behavior params, this includes, k, λ, and the seed.

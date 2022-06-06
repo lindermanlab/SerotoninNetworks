@@ -125,10 +125,25 @@ function makeKsmall()
 	return kVals
 end
 
+# ╔═╡ 9e157ff6-6506-4161-9d05-4276148ad372
+function makeKsmallErrors()
+	kVals = []
+	for k in 1:1:19
+		push!(kVals, k)
+	end
+	
+	for k2 in 20: 10: 300
+		push!(kVals, k2)
+	end
+	return kVals
+end
+
 # ╔═╡ 9f9f7c41-b30b-4f18-9b42-9dc1344655c5
 function plotForSmallK()
 	xAxis = makeKsmall()
 	x = Float64.(xAxis)
+
+	
 	
 	errors100 = Vector{Float32}([0.8469126, 0.82058996, 0.8186789, 0.7702022, 0.80273694, 0.73664343, 0.7782194, 0.7857748,0.73722, 0.7575105, 0.739798, 0.6857392, 0.77111703, 0.71797574, 0.6638033, 0.67553073, 0.74417984, 0.66009265, 0.70999414, 0.6417353, 0.6925206, 0.68221474, 0.69340724, 0.6402663, 0.71482444, 0.6589478, 0.6665416, 0.65098035, 0.6408982, 0.69009846, 0.6761508, 0.6355755, 0.6984321, 0.6183662, 0.65043896, 0.63089156, 0.66552186,])
 
@@ -164,6 +179,61 @@ end
 
 # ╔═╡ 9ee54a16-becb-4d5a-bb21-b90fafa72aae
 plotForSmallK()
+
+# ╔═╡ b2652e3f-b5d9-4b26-92bb-e17d1928ae05
+function errorBars()
+	xAxis = makeKsmallErrors()
+	x = Float64.(xAxis)
+	
+	seed_change = [0.9999604, 0.9722707, 0.9894832, 0.9606839, 0.97590804, 0.94020295, 0.8630761, 0.8647547, 0.85716844, 0.8383461, 0.826202, 0.8458783, 0.85653883, 0.79487693, 0.8199113, 0.7961234, 0.8142879, 0.79797137, 0.8076307, 0.82209086, 0.8053466, 0.7818136, 0.7739923, 0.76588064, 0.75571245, 0.7676981, 0.7543486, 0.7658718, 0.74177456, 0.74014056, 0.76176363, 0.7475422, 0.75154054, 0.7444895, 0.74558234, 0.74948376, 0.76543003, 0.7450797, 0.7463189, 0.7554125, 0.7346477, 0.751157, 0.7493752, 0.74631417, 0.7456514, 0.74847263, 0.73589736, 0.73902196, 0.9998496, 0.99848855, 0.99136555, 0.9678259, 0.9598794, 0.885908, 0.8617912, 0.8662803, 0.85899234, 0.8610992, 0.8506382, 0.8274299, 0.8119691, 0.8147812, 0.8180648, 0.8114962, 0.79465294, 0.81115776, 0.80749464, 0.8224649, 0.76592296, 0.7749147, 0.781311, 0.75495094, 0.74347615, 0.76438797, 0.7620152, 0.7463272, 0.74374, 0.7439262, 0.7401903, 0.7390253, 0.7352178, 0.7465281, 0.7470345, 0.76550436, 0.736057, 0.73617905, 0.7242226, 0.7311728, 0.7500093, 0.7355976, 0.73537266, 0.7432122, 0.74671453, 0.7179839, 0.7442969, 0.7433242, 1.0003424, 0.9856987, 0.97562563, 0.8975689, 0.890994, 0.8727385, 0.94981664, 0.8985901, 0.86093676, 0.8476527, 0.8607968, 0.8427383, 0.8305502, 0.81834877, 0.82998717, 0.83062065, 0.8128567, 0.8037158, 0.8038088, 0.825207, 0.79557794, 0.8023855, 0.7822743, 0.772376, 0.7715431, 0.77382267, 0.75610256, 0.765288, 0.75819033, 0.75983393, 0.76395386, 0.74152035, 0.7693725, 0.75469923, 0.7552132, 0.7428529, 0.73876566, 0.7494619, 0.72947145, 0.75035095, 0.7314506, 0.73301256, 0.75289935, 0.74806386, 0.7407323, 0.74587786, 0.75329983, 0.736108]
+
+	seed1 = seed_change[1:(length(xAxis))]
+	seed2 = seed_change[(length(xAxis) + 1):(length(xAxis) * 2)]
+	seed3 = seed_change[(length(xAxis) * 2 + 1): length(seed_change)]
+	errors = Dict()
+	index = 1
+
+	print(seed1)
+	for key in xAxis
+		errors[key] = [seed1[index], seed2[index], seed3[index]] 
+		index = index + 1
+	end
+		
+	means = []
+	high_low = []
+
+	for key in xAxis
+		sorted = sort(errors[key])
+		append!(means, StatsBase.mean(errors[key]))
+		append!(high_low, sorted[3] - sorted[1])
+	end
+
+	# create the figure and plot the line
+	fig2 = Figure()
+	ax = Axis(fig2[1, 1], xlabel = "K", ylabel = "Errors",
+    title = "Change in test  over changing k")
+	ax.xticks = 0:25:300
+	
+	
+	# errorbars!(
+	# 	x, Float64.(means), Float64.(high_low), color = range(0, 1, length = length(x)),whiskerwidth = 10, linewidth=2,  label="Range of Accuracy values")
+
+
+	errorbars!(
+		x, Float64.(means), Float64.(high_low), color= :green,whiskerwidth = 5, linewidth=2, label= "Range of Accuracy values")
+
+
+	scatter!(x, Float64.(means), color= :black)
+	
+	fig2[1, 2] = Legend(fig2, ax, framevisible = false)
+	current_figure()
+end
+
+# ╔═╡ 29da57da-9e33-48f7-a5d2-326c6bba2bca
+errorBars()
+
+# ╔═╡ fdc130eb-47fc-494e-bfb9-bd7f2511c0bf
+# add error bars
 
 # ╔═╡ f113c40e-95bb-45ee-b298-df5c7111de41
 md"""
@@ -246,6 +316,58 @@ end
 # ╔═╡ 1658af13-d6ff-45f0-abf7-30cf8481c85a
 plotLambdaShort()
 
+# ╔═╡ f9731890-23ff-4148-a03a-56d88e70f17d
+function plot_lambda_choice()
+	xAxis = [1,2,3,4,5,6]
+	x = Float64.(xAxis)
+
+
+	# K = 30
+	error50 = [0.7505983, 0.7575279, 0.7585855, 0.79362357, 0.8749909, 0.99293524]
+	
+	error50train = [0.6332979, 0.6278, 0.659313123, 0.728741 , 0.85968, .992850]
+
+	nonZero50 = [0.728, 0.658, 0.45933333, 0.222, 0.09, 0.014]
+
+	error300 = [0.9477384, 1.082734, 0.8318603, 0.9380298, 0.8100503, 0.9999991]
+
+	error300train = [0.467723, 0.466609514, 0.47973, 0.5589 , 0.7412438, 0.99293524]
+
+	nonZero300 = [0.762, 0.71666664, 0.538, 0.316, 0.086, 0.009333333]
+
+
+
+
+	
+
+
+	K = 300
+	
+	fig2 = Figure()
+	ax = Axis(fig2[1, 1], xlabel = "lambda = 10^x", ylabel = "Test Error vs Non Zero %",
+    title = "Test Error and % Non zero for changing lambda")
+
+	
+	lines!(x, Float64.(error50), color = :darkgreen, linewidth = 4, label = "Test Error 50 iterations")
+
+	lines!(x, Float64.(error50train), color = :green, linewidth = 4, label = "Train Error 50 iterations")
+	
+	lines!(x, Float64.(nonZero50), color = :limegreen, linewidth = 4, label = "Non Zero % for 50 iterations")
+
+
+
+	
+	fig2[1, 2] = Legend(fig2, ax, framevisible = false)
+	current_figure()
+
+end
+
+# ╔═╡ 06f0018b-2e3d-4fa5-a5f0-049ddc080c8f
+plot_lambda_choice()
+
+# ╔═╡ d5bcba28-88d8-4ff4-bbfd-c4cc6ada397c
+
+
 # ╔═╡ c34730f1-2764-4baf-a027-1041a6e6b77a
 md"""
 ## Proposed Lambda and K
@@ -253,7 +375,7 @@ md"""
 
 # ╔═╡ b8f4f03c-5a74-4b75-8a2f-cf7f7d019326
 md"""
-The goal to minimize errors and maximize sparsity. From a biological standpoint, we do not want to venture into such a large K such that any benefits of looking at behavior will be negated by complexity. With this in mind, we set k = 30 and lambda = 10^5 to be our choice. This is because of how sparce the factors are while maintaining a reasonable test error.
+The goal is to minimize errors and maximize sparsity. From a biological standpoint, we do not want to venture into such a large K such that any benefits of looking at behavior will be negated by complexity. With this in mind, we set k = 30 and lambda = 10^4 to be our choice. This is because of how sparse the factors are while maintaining a reasonable test error.
 
 """
 
@@ -332,7 +454,7 @@ md"""
 """
 
 # ╔═╡ c281f0e0-97d5-4f84-8d57-0c1dbf8a56bd
-joint_name = "best_low_k"
+joint_name = "best_low_k_2"
 
 # ╔═╡ dfb9a4d4-b296-478c-9007-d56eb2c4e4d3
 joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_$(joint_name).bson"));
@@ -486,6 +608,13 @@ VALIDATION_FOLDS = 101:103
 # ╔═╡ 69dd42c8-9aea-4335-8c26-4b6a9b6f64f5
 get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
 
+# ╔═╡ 112534fc-f377-48b1-b655-3cd0f305b684
+# this is a List of Dictionaries 
+C_group = Dict()
+
+# ╔═╡ aafb8959-2beb-4c76-b79e-b1d41d91ede8
+conf_keys = 0:3:12
+
 # ╔═╡ b2d70afa-105f-48c9-9b98-efd2cac9c627
 # let
 # 	fig = Figure(resolution=(500, 400))
@@ -503,7 +632,7 @@ get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
 md"""
 # Conclusion
 
-K = 30 Lambda_1 = 10^5 produces sparse enough data while maintaining good error. This is validated in training, the accuracy of 0.48 remains above moseq accuracy of 0.42. Thus, we validated the proposed values for K and Lambda 
+K = 30 Lambda_1 = 10^5 produces sparse enough data while maintaining good error. This is validated in training where we also learned setting a lower number of iterations optimized the output, the accuracy of 0.48 remains above moseq accuracy of 0.42 (when using 50 iterations). Thus, we validated the proposed values for K and Lambda 
 """
 
 # ╔═╡ 409462fc-884d-4864-9374-09975d97129a
@@ -551,7 +680,19 @@ num_mice = length(mice)
 y = [m.drug for m in mice]
 
 # ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
-test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
+begin
+	test_fold_dict = Dict()
+	for add in 0:4
+		add = add * 3
+		VALIDATION_FOLDS = (101 + add): (103 + add)
+		@show VALIDATION_FOLDS
+		test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
+		test_fold_dict[add] = test_folds
+	end
+
+	test_fold_dict
+end
+
 
 # ╔═╡ 5edd6e53-b983-45d6-8c91-62cdad350b85
 num_classes = length(unique(y))
@@ -580,8 +721,10 @@ end
 
 # ╔═╡ 66f59112-85f5-44c4-8309-b5215a48acdb
 function create_dict_and_labels()
-	feature_dict = Dict(:moseq => make_data_matrix(get_syllable_distribution),)
-	labels = [:moseq,]
+	feature_dict = Dict(:moseq => make_data_matrix(get_syllable_distribution),
+	:moseq_epoch => make_data_matrix(m -> get_syllable_distribution(m, NUM_EPOCH)))
+	
+	labels = [:moseq,:moseq_epoch]
 	factors = get_factors()
 	behave_num = 1
 	for factor in factors
@@ -607,27 +750,26 @@ end
 
 # ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
 begin
-	confusion = Dict()
-	for (k, X) in features
-		θ = get_best_model(results[k])
-
-		C = zeros(num_classes, num_classes)
-		for (train, test) in test_folds
-			tools.fit!(θ, X[train, :], y[train])
-            
-			ŷ = tools.sk.predict(θ, X[test, :])
-
-			for (yi, ŷi) in zip(y[test], ŷ)
-				C[yi, ŷi] += 1
+	for index in conf_keys
+		tf = test_fold_dict[index]
+		confusion = Dict()
+		for (k, X) in features
+			θ = get_best_model(results[k])
+			C = zeros(num_classes, num_classes)
+			for (train, test) in tf
+				tools.fit!(θ, X[train, :], y[train])
+				ŷ = tools.sk.predict(θ, X[test, :])
+				for (yi, ŷi) in zip(y[test], ŷ)
+					C[yi, ŷi] += 1
+				end
 			end
+			C = C ./ sum(C, dims=2)
+			acc = diag(C)
+			confusion[k] = (C=C, acc=acc)
+			# add dictionary to lsit of dictionaries
+			C_group[index] = confusion
 		end
-
-		C = C ./ sum(C, dims=2)
-		acc = diag(C)
-
-		confusion[k] = (C=C, acc=acc)
 	end
-
 	"Confusion matrices computed"
 end
 
@@ -642,7 +784,7 @@ function make_confusion_plot()
 		ax = axes[i]
 		i = i + 10
 		k = labels[i]
-		(C, a) = confusion[k]
+		(C, a) = C_group[0][k]
 		
 		hm = heatmap!(ax, C, 
 			colorrange=(0, 1.0), colormap=:magma
@@ -668,29 +810,70 @@ make_confusion_plot()
 
 # ╔═╡ 47233608-1d40-44fb-b35a-f5786bd8010c
 function plot_acc_for_k()
-	accuracy = []
+	accuracy = Dict()
+	acc_2 = []
 	# loop through the accuracies
-	for i in 1:29
-		
-		k = labels[i]
-		(C,a) = confusion[k]
-		push!(accuracy, round(StatsBase.mean(a), digits=2))
+	for i in 3:31
+		av_per_k = []
+		for key in conf_keys
+			confusion = C_group[key]
+			k = labels[i]
+			(C,a) = confusion[k]
+			push!(av_per_k, round(StatsBase.mean(a), digits=2))
+		end 
+		append!(acc_2, av_per_k)
+		accuracy[i] = av_per_k
 	end
-	
+
+	# set up the moseq and epoch lines
+	k = labels[1]
+	(C,a) = C_group[0][k]
+	mo_acc = round(StatsBase.mean(a), digits=2)
+
+	k = labels[2]
+	(C,a) = C_group[0][k]
+	moepoc_acc = round(StatsBase.mean(a), digits=2)
 	# create the k values
 	xAxis = []
+	moseq = []
+	moepoc = []
 	for k2 in 20: 10: 300
 		push!(xAxis, k2)
+		push!(moseq, mo_acc)
+		push!(moepoc, moepoc_acc)
 	end
 	x = Float64.(xAxis)
+
+	means = []
+	high_low = []
+	
+	for key in 3:31
+		sorted = sort(accuracy[key])
+		append!(means, StatsBase.mean(accuracy[key]))
+		append!(high_low, sorted[5] - sorted[1])
+	end
 
 	# create the figure and plot the line
 	fig2 = Figure()
 	ax = Axis(fig2[1, 1], xlabel = "K", ylabel = "Accuracy",
     title = "Change in Accuracy over changing k")
+	ax.xticks = 0:25:300
+	
+	
+	# errorbars!(
+	# 	x, Float64.(means), Float64.(high_low), color = range(0, 1, length = length(x)),whiskerwidth = 10, linewidth=2,  label="Range of Accuracy values")
 
-	lines!(x, Float64.(accuracy), color = :darkgreen, linewidth = 4, label = "ADAM opt")
-	scatter!(x, Float64.(accuracy))
+
+	errorbars!(
+		x, Float64.(means), Float64.(high_low), color= :green,whiskerwidth = 5, linewidth=2, label= "Range of Accuracy values")
+
+
+	lines!(x, Float64.(moseq), color = :black, linewidth = 3, label = "Moseq", linestyle = :dash)
+	
+	lines!(x, Float64.(moepoc), color = :red, linewidth = 3, label = "Moseq plus Epoc", linestyle = :dash)
+
+	scatter!(x, Float64.(means), color= :black)
+	
 	fig2[1, 2] = Legend(fig2, ax, framevisible = false)
 	current_figure()
 		
@@ -728,14 +911,21 @@ factors_list = get_factors()
 # ╟─4452efc3-c911-481a-b2cc-1a48a2c3f668
 # ╟─671ed330-6169-4534-8d7a-dce9fb195aa6
 # ╠═f3583149-06ee-4b23-bbe9-2d329f454433
-# ╟─e7393775-4332-4fa1-990c-50de650c410b
-# ╟─9f9f7c41-b30b-4f18-9b42-9dc1344655c5
+# ╠═e7393775-4332-4fa1-990c-50de650c410b
+# ╠═9e157ff6-6506-4161-9d05-4276148ad372
+# ╠═9f9f7c41-b30b-4f18-9b42-9dc1344655c5
 # ╠═9ee54a16-becb-4d5a-bb21-b90fafa72aae
+# ╠═b2652e3f-b5d9-4b26-92bb-e17d1928ae05
+# ╠═29da57da-9e33-48f7-a5d2-326c6bba2bca
+# ╠═fdc130eb-47fc-494e-bfb9-bd7f2511c0bf
 # ╟─f113c40e-95bb-45ee-b298-df5c7111de41
 # ╟─b5ea5695-7d51-4c35-81aa-1b8bc533f5a7
 # ╠═1658af13-d6ff-45f0-abf7-30cf8481c85a
+# ╟─f9731890-23ff-4148-a03a-56d88e70f17d
+# ╠═06f0018b-2e3d-4fa5-a5f0-049ddc080c8f
+# ╠═d5bcba28-88d8-4ff4-bbfd-c4cc6ada397c
 # ╟─c34730f1-2764-4baf-a027-1041a6e6b77a
-# ╠═b8f4f03c-5a74-4b75-8a2f-cf7f7d019326
+# ╟─b8f4f03c-5a74-4b75-8a2f-cf7f7d019326
 # ╟─d6854005-d5e8-48be-952d-d9f3643ab89e
 # ╟─cf0bb783-a72a-4b4e-a214-53d1d6b04a74
 # ╟─6338577d-2270-49f4-a4c5-4b04af966256
@@ -761,7 +951,7 @@ factors_list = get_factors()
 # ╟─93e68fe4-9d23-42be-bc8d-4751659af078
 # ╠═c281f0e0-97d5-4f84-8d57-0c1dbf8a56bd
 # ╟─f4c77aea-dc3f-4110-9c04-6876288b05ba
-# ╟─aa2e0c02-db66-41e6-a3fd-c9f5b24375b7
+# ╠═aa2e0c02-db66-41e6-a3fd-c9f5b24375b7
 # ╟─c043b747-5371-4a58-8ca6-78ed6b774304
 # ╟─ad4372cf-a326-4fa8-8c4d-f6f3bc107892
 # ╟─037687a8-c2fa-4fa6-80ca-602e64fbe15c
@@ -771,21 +961,23 @@ factors_list = get_factors()
 # ╟─e46fa341-bec4-4a61-9442-4c8490bd5c79
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 # ╠═a667f215-a073-4874-886d-ae04447ae749
-# ╟─e2969ff4-d52f-41f1-b58d-7f44c1691ed0
+# ╠═e2969ff4-d52f-41f1-b58d-7f44c1691ed0
 # ╟─88bb0010-1d00-41e7-9e68-9c3f51ec5c75
 # ╠═f91b8212-bc00-4413-9a7d-407b95a0780a
-# ╟─d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
-# ╟─69dd42c8-9aea-4335-8c26-4b6a9b6f64f5
-# ╟─39722f9f-ccbe-46d6-85af-513463ebc9fa
-# ╟─fb40f084-63de-4847-b7a8-184f600d319f
-# ╟─4b5a1953-e054-4859-aebd-6f111133ecb2
+# ╠═d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+# ╠═69dd42c8-9aea-4335-8c26-4b6a9b6f64f5
+# ╠═112534fc-f377-48b1-b655-3cd0f305b684
+# ╠═aafb8959-2beb-4c76-b79e-b1d41d91ede8
+# ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
+# ╠═fb40f084-63de-4847-b7a8-184f600d319f
+# ╠═4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╠═47233608-1d40-44fb-b35a-f5786bd8010c
 # ╠═35c4d141-e5ca-44f0-8700-ddc0a4f31a71
 # ╟─b2d70afa-105f-48c9-9b98-efd2cac9c627
-# ╟─fa3a4a43-f0dd-4655-8f6c-d3362ec2acc8
+# ╠═fa3a4a43-f0dd-4655-8f6c-d3362ec2acc8
 # ╟─409462fc-884d-4864-9374-09975d97129a
 # ╟─716fce5b-bb4a-4acb-b171-16800d890740
-# ╟─66f59112-85f5-44c4-8309-b5215a48acdb
+# ╠═66f59112-85f5-44c4-8309-b5215a48acdb
 # ╠═4d293e55-1af0-4304-8bf6-64f33b9fc9b4
 # ╠═5edd6e53-b983-45d6-8c91-62cdad350b85
 # ╠═92fea346-b687-47ed-807c-0c553eddff6c

@@ -170,6 +170,7 @@ begin
 
 		C = zeros(num_classes, num_classes)
 		for (train, test) in test_folds
+			@show test_folds
 			tools.fit!(θ, X[train, :], y[train])
             
 			ŷ = tools.sk.predict(θ, X[test, :])
@@ -357,9 +358,9 @@ md"""
 # ╟─e2969ff4-d52f-41f1-b58d-7f44c1691ed0
 # ╟─88bb0010-1d00-41e7-9e68-9c3f51ec5c75
 # ╠═f91b8212-bc00-4413-9a7d-407b95a0780a
-# ╟─d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+# ╠═d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
 # ╠═d0a3c0ce-55b9-4206-9037-1285845fc7e2
-# ╟─39722f9f-ccbe-46d6-85af-513463ebc9fa
+# ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
 # ╟─fb40f084-63de-4847-b7a8-184f600d319f
 # ╟─4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╟─09d38d7c-76ca-4be4-9553-fb74e8814edd

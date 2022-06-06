@@ -31,7 +31,8 @@ FACTOR_NAMES = (
 )
 
 
-fos_factor_results_path(id) = joinpath(DATAPATH, "cfos_factor_results_$(id).bson")
+fos_factor_results_path(id; dir=DATAPATH) = joinpath(dir, "cfos_factor_results_$(id).bson")
+
 
 
 function get_behavioral_data(; num_epoch, num_position, should_center, hidden_pc)

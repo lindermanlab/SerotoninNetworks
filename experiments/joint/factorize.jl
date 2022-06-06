@@ -12,6 +12,7 @@ function run(cfg)
     @show cfg.λ1
     @show cfg.K
     @show cfg.flatten
+    @show cfg.seed
     Random.seed!(cfg.seed)
 
     # =====
@@ -79,7 +80,12 @@ function run(cfg)
     # Save results
     # =====
     results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
-    bson(fos_factor_results_path(cfg.name); results...)
+
+    if cfg.name == "CONFIG_BEHAVIOR"
+            bson(fos_factor_results_path(cfg.name, dir="../../data/20-300"); results...)
+        else
+            bson(fos_factor_results_path(cfg.name); results...)
+    end
     return err.bte , sparsity
 
 end

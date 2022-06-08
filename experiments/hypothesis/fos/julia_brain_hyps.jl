@@ -60,7 +60,7 @@ begin
 	end
 	function get_t_pval(drug, voxel)
 		if (sum(X[y .== 10, voxel]) + sum(X[y .== drug, voxel])) == 0
-			return(1)
+			return(1.0)
 		else
 			return(pvalue(EqualVarianceTTest(X[y .== 10, voxel], X[y .== drug, voxel])))
 		end
@@ -79,8 +79,22 @@ begin
 	alpha = 0.05
 	threshold = alpha / ((length(drug_ids))* length(voxel_ids))
 	t_p_vals = [get_t_pval(d, v) for d in drug_ids, v in voxel_ids]
+	sign_pvals = [sign(mean(X[y .== d, v]) - mean(X[y .== 10, v])) for d in drug_ids, v in voxel_ids]
 	log_pvals = -log.(t_p_vals)
+	sign_log_pvals = sign_pvals .* log_pvals #positive is more expression
+
+# ╔═╡ 4b2ab662-e193-426b-afb9-c665deb05934
+begin
+	q = 0.1
+	t_pvals = PValues(vec(t_p_vals))
+	t_bh_pvals = reshape(adjust(t_pvals, BenjaminiHochberg()), length(drug_ids), length(voxel_ids))
+	t_bh_mask = (t_bh_pvals .< q)
+	t_bh_discoveries = findall(t_bh_mask)
+	t_bh_drug_ids = [a[1] for a in t_bh_discoveries]
 end
+
+# ╔═╡ 58433213-8927-44b6-a8b5-cbfede402e00
+bh_sign_log_pvals = t_bh_mask .* sign_log_pvals
 
 # ╔═╡ 598286a7-d3a1-473c-84c1-7c7870df9661
 #helper fxns to visualize data
@@ -125,7 +139,7 @@ md"Y position: $(@bind yc PlutoUI.Slider(1:dims[3]; show_value=true))"
 filtered_brain_fig(d, x, yc, z, log_pvals, X, y)
 
 # ╔═╡ 8ef79a5e-71ad-49e1-9700-02659fc8b599
-md"Drug: $(@bind d3 PlutoUI.Slider(1:10; show_value=true))"
+md"Drug: $(@bind d3 PlutoUI.Slider(1:9; show_value=true))"
 
 # ╔═╡ 7d60bb71-58f0-4d92-b71a-491b55f47071
 md"X position: $(@bind x3 PlutoUI.Slider(1:dims[1]; show_value=true))"
@@ -136,14 +150,27 @@ md"Y position: $(@bind y3 PlutoUI.Slider(1:dims[3]; show_value=true))"
 # ╔═╡ ff73a819-3066-4d03-aacb-f28f66d7e9d6
 md"Z position: $(@bind z3 PlutoUI.Slider(1:dims[2]; show_value=true))"
 
+# ╔═╡ c6fae548-c855-41f3-9ab9-d9ae952dd184
+md"BH: $(@bind bh PlutoUI.Slider(0:1; show_value=true))"
+
 # ╔═╡ bb98a2f4-133b-459a-859f-8231e5be6d20
 begin
 	f = Figure()
-	CairoMakie.heatmap(f[1,1], make_3d(log_pvals[d3, :])[:, z3, :], colorrange = (-40, 40), colormap=:bluesreds)
+	if bh == 1
+		CairoMakie.heatmap(f[1,1], make_3d(bh_sign_log_pvals[d3, :])[:, z3, :], colorrange = (-40, 40), colormap=:bluesreds)
+	else
+		CairoMakie.heatmap(f[1,1], make_3d(sign_log_pvals[d3, :])[:, z3, :], colorrange = (-40, 40), colormap=:bluesreds)
+	end
 	CairoMakie.scatter!(f[1,1], [x3], [y3]; marker='😃', markersize=10)
 	hist(f[1,2], reshape(X[y .== d3,:], Tuple(append!([sum(y .== d3)], collect(dims))))[:, x3, z3, y3], normalization = :probability)
+	hist!(f[1,2], reshape(X[y .== 10,:], Tuple(append!([sum(y .== 10)], collect(dims))))[:, x3, z3, y3], normalization = :probability)
 	f
 end
+
+# ╔═╡ 6a164152-f573-4c28-82a7-51dd11734338
+#TODO
+#would be nice if we could move through the animation using up and down arrows instead of moving between the two
+# try Wilcoxon
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1641,6 +1668,8 @@ version = "0.9.1+5"
 # ╠═bc1eabb0-a4ab-4a47-871a-3927f2852dc3
 # ╠═f4687eea-cd13-40aa-b2fe-d1e35636062f
 # ╠═d529232b-87c2-484c-b2e3-9a87cd6dfe05
+# ╠═4b2ab662-e193-426b-afb9-c665deb05934
+# ╠═58433213-8927-44b6-a8b5-cbfede402e00
 # ╠═598286a7-d3a1-473c-84c1-7c7870df9661
 # ╠═bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
 # ╠═e958e1af-b7e8-47e8-8c11-40693db9cbd6
@@ -1651,6 +1680,8 @@ version = "0.9.1+5"
 # ╟─7d60bb71-58f0-4d92-b71a-491b55f47071
 # ╟─15acad2f-c917-48c9-8591-cc92bb3ce7fc
 # ╟─ff73a819-3066-4d03-aacb-f28f66d7e9d6
+# ╟─c6fae548-c855-41f3-9ab9-d9ae952dd184
 # ╠═bb98a2f4-133b-459a-859f-8231e5be6d20
+# ╠═6a164152-f573-4c28-82a7-51dd11734338
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

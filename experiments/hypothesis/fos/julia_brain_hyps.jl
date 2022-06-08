@@ -103,11 +103,14 @@ begin
 	end
 end
 
+# ╔═╡ 276ae3e1-eca6-4975-8c61-5edc08dc60f3
+dims
+
 # ╔═╡ bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
 md"Drug: $(@bind d PlutoUI.Slider(1:9; show_value=true))"
 
 # ╔═╡ e958e1af-b7e8-47e8-8c11-40693db9cbd6
-md"Slice: $(@bind z PlutoUI.Slider(1:maximum(dims[2]); show_value=true))"
+md"Slice: $(@bind z PlutoUI.Slider(1:dims[2]; show_value=true))"
 
 # ╔═╡ bc1eabb0-a4ab-4a47-871a-3927f2852dc3
 #todo: make this figure a square (so it's not stretched)
@@ -126,6 +129,21 @@ md"Voxel: $(@bind v2 PlutoUI.Slider(1:prod(dims); show_value=true))"
 
 # ╔═╡ a44a59b9-4e42-48de-b8b4-0f580419ceec
 histogram(X[y .== d2, v2], bins = :sqrt, xlims = (0, 5))
+
+# ╔═╡ 8ef79a5e-71ad-49e1-9700-02659fc8b599
+md"Drug: $(@bind d3 PlutoUI.Slider(1:10; show_value=true))"
+
+# ╔═╡ 7d60bb71-58f0-4d92-b71a-491b55f47071
+md"X position: $(@bind x3 PlutoUI.Slider(1:dims[1]; show_value=true))"
+
+# ╔═╡ 15acad2f-c917-48c9-8591-cc92bb3ce7fc
+md"Y position: $(@bind y3 PlutoUI.Slider(1:dims[3]; show_value=true))"
+
+# ╔═╡ ff73a819-3066-4d03-aacb-f28f66d7e9d6
+md"Z position: $(@bind z3 PlutoUI.Slider(1:dims[2]; show_value=true))"
+
+# ╔═╡ 40327e1a-991c-42c5-a11c-0b4a4410857f
+histogram(reshape(X[y .== d3,:], Tuple(append!([sum(y .== d3)], collect(dims))))[:, x3, z3, y3], bins = :sqrt, xlims = (0,5))
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1623,6 +1641,7 @@ version = "0.9.1+5"
 # ╠═f4687eea-cd13-40aa-b2fe-d1e35636062f
 # ╠═d529232b-87c2-484c-b2e3-9a87cd6dfe05
 # ╠═598286a7-d3a1-473c-84c1-7c7870df9661
+# ╠═276ae3e1-eca6-4975-8c61-5edc08dc60f3
 # ╠═bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
 # ╠═e958e1af-b7e8-47e8-8c11-40693db9cbd6
 # ╠═bc1eabb0-a4ab-4a47-871a-3927f2852dc3
@@ -1630,5 +1649,10 @@ version = "0.9.1+5"
 # ╠═7d6ae886-5ff6-4aa8-817c-f6a6fd7ccbea
 # ╠═7b2df727-b8d4-4ca4-8548-576564a48af0
 # ╠═a44a59b9-4e42-48de-b8b4-0f580419ceec
+# ╠═8ef79a5e-71ad-49e1-9700-02659fc8b599
+# ╠═7d60bb71-58f0-4d92-b71a-491b55f47071
+# ╠═15acad2f-c917-48c9-8591-cc92bb3ce7fc
+# ╠═ff73a819-3066-4d03-aacb-f28f66d7e9d6
+# ╠═40327e1a-991c-42c5-a11c-0b4a4410857f
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

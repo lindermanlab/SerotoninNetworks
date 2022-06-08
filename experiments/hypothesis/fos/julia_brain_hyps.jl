@@ -88,12 +88,12 @@ begin
 	function make_3d(vals)
 		return reshape(vals, dims...)
 	end
-	function filtered_brain_fig(mat, z)
+	function filtered_brain_fig(drug, x, y, z, pvals, acts, label)
 		fig = Figure(resolution=(800, 300), fontsize=14)
 	
 		# Heatmap
 		axL = Axis(fig[1,1])
-		hm = CairoMakie.heatmap!(axL, make_3d(mat)[:, z, :], colorrange = (-40, 40), colormap=:bluesreds)
+		hm = CairoMakie.heatmap!(axL, make_3d(pvals[drug, :])[:, z, :], colorrange = (-40, 40), colormap=:bluesreds)
 		axL.title = "z=$(round(z/maximum(dims[2]), digits=2))"
 	
 		# Colorbar
@@ -102,9 +102,6 @@ begin
 		return fig
 	end
 end
-
-# ╔═╡ 276ae3e1-eca6-4975-8c61-5edc08dc60f3
-dims
 
 # ╔═╡ bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
 md"Drug: $(@bind d PlutoUI.Slider(1:9; show_value=true))"
@@ -118,17 +115,14 @@ md"Slice: $(@bind z PlutoUI.Slider(1:dims[2]; show_value=true))"
 # include only those discoveries that pass BH
 filtered_brain_fig(log_pvals[d,:], z)
 
-# ╔═╡ 1a509c75-aa8a-44dc-9c80-e4f365748ec4
-# need to make the slider work with 3d
+# ╔═╡ a428bb97-cfd4-4aef-acac-a51ee14723f2
+md"X position: $(@bind x PlutoUI.Slider(1:dims[1]; show_value=true))"
 
-# ╔═╡ 7d6ae886-5ff6-4aa8-817c-f6a6fd7ccbea
-md"Drug: $(@bind d2 PlutoUI.Slider(1:10; show_value=true))"
+# ╔═╡ 74cbbe91-68a6-48bb-8a87-82403c8f51b8
+md"Y position: $(@bind yc PlutoUI.Slider(1:dims[3]; show_value=true))"
 
-# ╔═╡ 7b2df727-b8d4-4ca4-8548-576564a48af0
-md"Voxel: $(@bind v2 PlutoUI.Slider(1:prod(dims); show_value=true))"
-
-# ╔═╡ a44a59b9-4e42-48de-b8b4-0f580419ceec
-histogram(X[y .== d2, v2], bins = :sqrt, xlims = (0, 5))
+# ╔═╡ 799f9c86-91fc-4847-9aa1-fa6ccdc46ff3
+filtered_brain_fig(d, x, yc, z, log_pvals, X, y)
 
 # ╔═╡ 8ef79a5e-71ad-49e1-9700-02659fc8b599
 md"Drug: $(@bind d3 PlutoUI.Slider(1:10; show_value=true))"
@@ -142,8 +136,14 @@ md"Y position: $(@bind y3 PlutoUI.Slider(1:dims[3]; show_value=true))"
 # ╔═╡ ff73a819-3066-4d03-aacb-f28f66d7e9d6
 md"Z position: $(@bind z3 PlutoUI.Slider(1:dims[2]; show_value=true))"
 
-# ╔═╡ 40327e1a-991c-42c5-a11c-0b4a4410857f
-histogram(reshape(X[y .== d3,:], Tuple(append!([sum(y .== d3)], collect(dims))))[:, x3, z3, y3], bins = :sqrt, xlims = (0,5))
+# ╔═╡ bb98a2f4-133b-459a-859f-8231e5be6d20
+begin
+
+	f = Figure()
+	CairoMakie.heatmap(f[1,1], make_3d(log_pvals[d3, :])[:, z3, :], colorrange = (-40, 40), colormap=:bluesreds)
+	hist(f[1,2], reshape(X[y .== d3,:], Tuple(append!([sum(y .== d3)], collect(dims))))[:, x3, z3, y3], normalization = :probability)
+	f
+end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1638,21 +1638,19 @@ version = "0.9.1+5"
 # ╠═8527d4b0-e6b2-11ec-00f9-49f4f9dd68bd
 # ╠═008d259b-0317-4327-b533-aefd5766684c
 # ╠═b20f44fc-d398-44cb-b349-28233592ac84
+# ╠═bc1eabb0-a4ab-4a47-871a-3927f2852dc3
 # ╠═f4687eea-cd13-40aa-b2fe-d1e35636062f
 # ╠═d529232b-87c2-484c-b2e3-9a87cd6dfe05
 # ╠═598286a7-d3a1-473c-84c1-7c7870df9661
-# ╠═276ae3e1-eca6-4975-8c61-5edc08dc60f3
 # ╠═bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
 # ╠═e958e1af-b7e8-47e8-8c11-40693db9cbd6
-# ╠═bc1eabb0-a4ab-4a47-871a-3927f2852dc3
-# ╠═1a509c75-aa8a-44dc-9c80-e4f365748ec4
-# ╠═7d6ae886-5ff6-4aa8-817c-f6a6fd7ccbea
-# ╠═7b2df727-b8d4-4ca4-8548-576564a48af0
-# ╠═a44a59b9-4e42-48de-b8b4-0f580419ceec
-# ╠═8ef79a5e-71ad-49e1-9700-02659fc8b599
-# ╠═7d60bb71-58f0-4d92-b71a-491b55f47071
-# ╠═15acad2f-c917-48c9-8591-cc92bb3ce7fc
-# ╠═ff73a819-3066-4d03-aacb-f28f66d7e9d6
-# ╠═40327e1a-991c-42c5-a11c-0b4a4410857f
+# ╠═a428bb97-cfd4-4aef-acac-a51ee14723f2
+# ╠═74cbbe91-68a6-48bb-8a87-82403c8f51b8
+# ╠═799f9c86-91fc-4847-9aa1-fa6ccdc46ff3
+# ╟─8ef79a5e-71ad-49e1-9700-02659fc8b599
+# ╟─7d60bb71-58f0-4d92-b71a-491b55f47071
+# ╟─15acad2f-c917-48c9-8591-cc92bb3ce7fc
+# ╟─ff73a819-3066-4d03-aacb-f28f66d7e9d6
+# ╠═bb98a2f4-133b-459a-859f-8231e5be6d20
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

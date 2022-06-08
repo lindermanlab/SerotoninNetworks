@@ -138,9 +138,9 @@ md"Z position: $(@bind z3 PlutoUI.Slider(1:dims[2]; show_value=true))"
 
 # ╔═╡ bb98a2f4-133b-459a-859f-8231e5be6d20
 begin
-
 	f = Figure()
 	CairoMakie.heatmap(f[1,1], make_3d(log_pvals[d3, :])[:, z3, :], colorrange = (-40, 40), colormap=:bluesreds)
+	CairoMakie.scatter!(f[1,1], [x3], [y3]; marker='😃', markersize=10)
 	hist(f[1,2], reshape(X[y .== d3,:], Tuple(append!([sum(y .== d3)], collect(dims))))[:, x3, z3, y3], normalization = :probability)
 	f
 end

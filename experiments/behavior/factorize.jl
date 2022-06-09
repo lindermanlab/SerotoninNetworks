@@ -47,9 +47,17 @@ data["sepv"] = permutedims(
     (5, 1, 2, 3, 4)
 )
 
+# flatten as a config fewer factors to explain the data 168 (mice)
 models = Dict()
 models["matrix"] = X -> reshape(X, m, :)
-models["tensor"] = X -> X
+
+
+flatten = true
+if flatten
+    models["tensor"] = X -> reshape(X, m, :)
+else
+    models["tensor"] = X -> X
+end
 
 results = Dict{Any, Any}("drugs" => [m.drug for m in mice], "data" => data)
 

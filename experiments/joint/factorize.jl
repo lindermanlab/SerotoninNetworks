@@ -7,15 +7,13 @@ include("config.jl")
 cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 
 
-
 function run(cfg)
     @show cfg.name, cfg.id
     @show cfg.λ1
+    @show cfg.K
+    @show cfg.flatten
+    @show cfg.seed
     Random.seed!(cfg.seed)
-
-
-
-
 
     # =====
     # Load fos data
@@ -33,9 +31,6 @@ function run(cfg)
     end
     Mf = Mf_train .* Mf_obs
 
-
-
-
     # =====
     # Load behavioral data
     # =====
@@ -46,9 +41,6 @@ function run(cfg)
         hidden_pc=cfg.hidden_pc,
     )
 
-
-
-
     # =====
     # Set up joint model
     # =====
@@ -58,17 +50,11 @@ function run(cfg)
     dims = [[1, 2], [1, 3, 4, 5]]  
     model = CollectiveFactorization([model_f, model_b], dims)
 
-
-
-
     # =====
     # Solve joint model
     # =====
     alg_params = (opt=cfg.opt, num_iters=cfg.num_iters, constr=cfg.constr, λ1=cfg.λ1, λ2=cfg.λ2, verbose=true)
     @time θ, history = projected_gradient_descent(model; alg_params...)
-
-
-
 
     # =====
     # Report variance explained
@@ -81,26 +67,51 @@ function run(cfg)
         btr=get_error(R[2], Xb, Mb), 
         bte=get_error(R[2], Xb, 1 .- Mb)
     )
+    sparsity = sum(θ[3] .!= 0) / length(θ[3])
     println("Fos Train Error: $(err.ftr)")
     println("Fos Test Error: $(err.fte)")
     println("Behavior Train Error: $(err.btr)")
     println("Behavior Test Error: $(err.bte)")
+    println("NNZ: $(sparsity)")
 
-    @show history[end-4:end]
-
-
-
+    # @show history[end-4:end]
 
     # =====
     # Save results
     # =====
     results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
-    bson(fos_factor_results_path(cfg.name); results...)
+
+    if cfg.name == "CONFIG_BEHAVIOR"
+            bson(fos_factor_results_path(cfg.name, dir="../../data/20-300"); results...)
+        else
+            bson(fos_factor_results_path(cfg.name); results...)
+    end
+    return err.bte , sparsity
+
 end
 
 
-if typeof(cfg) <: Array
-    run.(cfg)
-else
-    run(cfg)
-end
+
+function main(cfg)
+    errors = Float32[]
+    sparcity = Float32[]
+    # wrap in a main
+    if typeof(cfg) <: Array
+        # loop through each config and add values
+        for config in cfg
+            error, NMZ = run(config)
+            push!(errors, error)
+            push!(sparcity, NMZ)
+        end
+    else
+        error, NMZ = run(cfg)
+        push!(errors, error)
+        push!(sparcity, NMZ)
+    end
+    println("TEST ERRORS")
+    println(errors)
+    println("SPARCITY")
+    println(sparcity)
+end 
+
+main(cfg)

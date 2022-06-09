@@ -1,4 +1,5 @@
 using Pkg 
+Pkg.add("Flux") # not sure if this is the best way to do this.
 Pkg.activate(joinpath(@__DIR__, "../../dev/"))
 
 using BSON
@@ -6,14 +7,20 @@ using StatsBase: mean
 using LinearAlgebra: norm
 using Random
 
+# addition of new opt algo
+using Flux: ADAM #uncomment when using the ADAM algo
+
 using Revise
 using SerotoninNetworks
 
-DATAPATH = joinpath(@__DIR__, "../../data/")
 
-FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
+DATAPATH = joinpath(@__DIR__, "../../data")
 
-FOS_FACTOR_RESULTS = joinpath(DATAPATH, "cfos_factorization_results.bson")
+ALT_DATAPATH = joinpath(@__DIR__, "../../data/20-300")
+
+FOS_DATA = joinpath(joinpath(@__DIR__, "../../data"), "cfos_data.bson")
+
+FOS_FACTOR_RESULTS = joinpath(joinpath(@__DIR__, "../../data"), "cfos_factorization_results.bson")
 
 FACTOR_NAMES = (
     "mouse",
@@ -23,7 +30,9 @@ FACTOR_NAMES = (
     "epoch"
 )
 
-fos_factor_results_path(id) = joinpath(DATAPATH, "cfos_factor_results_$(id).bson")
+
+fos_factor_results_path(id; dir=DATAPATH) = joinpath(dir, "cfos_factor_results_$(id).bson")
+
 
 
 function get_behavioral_data(; num_epoch, num_position, should_center, hidden_pc)
@@ -45,6 +54,11 @@ function get_behavioral_data(; num_epoch, num_position, should_center, hidden_pc
         saline_behavior = mean(Xb[drugs .== 10, :, :, :], dims=1)
         Xb .-= saline_behavior
     end    
+
+    # # Optionally flatten
+    # if should_flatten
+    #     Xb = reshape(Xb, m, :)
+    # end
 
     # Create mask
     Mb = rand(size(Xb)...) .> hidden_pc

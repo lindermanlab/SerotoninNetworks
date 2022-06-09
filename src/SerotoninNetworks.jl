@@ -41,7 +41,7 @@ export voxelize, normalized_bincount
 export predict
 export MatrixFactorization, TensorFactorization, CollectiveFactorization
 
-export SquareLoss, AbsoluteLoss, MaskedLoss
+export SquareLoss, AbsoluteLoss, MaskedLoss, SumLoss
 export NonNeg, Simplex, ColumnSimplex
 
 export projected_gradient_descent, AdaptiveDescent, RMSProp, MirrorDescent

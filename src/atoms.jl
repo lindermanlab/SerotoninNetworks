@@ -40,6 +40,20 @@ end
 
 
 
+mutable struct SumLoss <: AbstractLoss
+    weight
+end
+
+compute(l::SumLoss, x) = (l.weight / length(x)) * sum(x)
+
+function gradient!(l::AbsoluteLoss, dx, x)
+    @. dx = (l.weight / length(x))
+    return dx
+end
+
+
+
+
 mutable struct MaskedLoss <: AbstractLoss
     base_loss
     mask

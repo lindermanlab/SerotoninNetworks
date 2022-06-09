@@ -201,6 +201,71 @@ end
 
 
 
+mutable struct CrossEntropyFactorization <: AbstractFactorization
+    data::Matrix
+    k::Int
+    base_factorization::AbstractFactorization
+    loss::AbstractLoss
+end
+CrossEntropyFactorization(data::Matrix{<:Real}, k; weight=1.0) = 
+    CrossEntropyFactorization(data, k, MatrixFactorization(data, k), SumLoss(weight))
+
+CrossEntropyFactorization(drugs::Vector{<:Int}, k) = error()
+
+function residual(F::CrossEntropyFactorization, params) 
+    R = zeros(size(F.data)...)
+    return residual!(F, R, params)
+end
+
+function residual!(F::CrossEntropyFactorization, R, params)
+    P = predict(F, params)
+    @. R = -Y * log(P)
+    return R
+end
+
+Base.size(F::CrossEntropyFactorization) = ((size(M.data, 1), M.k), (size(M.data, 2), M.k))
+
+function predict(F::CrossEntropyFactorization, params)
+    A = predict(F.base_factorization, params)
+    return row_softmax(A)
+end
+
+function gradient(F::CrossEntropyFactorization, i::Int, (W, H), resid, dA)
+    # Dimensions
+    M, D = size(F.data)
+
+    # Get drug identities
+    y = [argmax(Y[m, :]) for m in 1:M]
+
+    # Get non-exponentiated predictions
+    A = predict(F.base_factorization, params)
+
+    # Compute gradient
+    # - ∑_m e_m ∑_d Y_{md} (e_d - σ(a_m))^T
+    # = Y - σ(A)
+    dA = Y - row_softmax(A)
+
+    if i == 1  # Gradient with respect to W, size (m, k)
+        return dA * H
+    elseif i == 2  # Gradient with respect to H, size (n, k)
+        return dA' * W
+    else
+        error("`MatrixFactorization` only has two parameters.")
+    end
+end
+
+
+function row_softmax(P)
+    error()
+end
+
+function unit(d, D)
+end
+
+
+
+
+
 """
     MatrixFactorization(data, k, loss=SquareLoss(1.0))
 

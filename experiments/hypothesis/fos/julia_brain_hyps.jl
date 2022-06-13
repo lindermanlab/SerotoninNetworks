@@ -82,6 +82,7 @@ begin
 	sign_pvals = [sign(mean(X[y .== d, v]) - mean(X[y .== 10, v])) for d in drug_ids, v in voxel_ids]
 	log_pvals = -log.(t_p_vals)
 	sign_log_pvals = sign_pvals .* log_pvals #positive is more expression
+end
 
 # ╔═╡ 4b2ab662-e193-426b-afb9-c665deb05934
 begin
@@ -122,12 +123,6 @@ md"Drug: $(@bind d PlutoUI.Slider(1:9; show_value=true))"
 
 # ╔═╡ e958e1af-b7e8-47e8-8c11-40693db9cbd6
 md"Slice: $(@bind z PlutoUI.Slider(1:dims[2]; show_value=true))"
-
-# ╔═╡ bc1eabb0-a4ab-4a47-871a-3927f2852dc3
-#todo: make this figure a square (so it's not stretched)
-# color code according to direction
-# include only those discoveries that pass BH
-filtered_brain_fig(log_pvals[d,:], z)
 
 # ╔═╡ a428bb97-cfd4-4aef-acac-a51ee14723f2
 md"X position: $(@bind x PlutoUI.Slider(1:dims[1]; show_value=true))"
@@ -1665,7 +1660,6 @@ version = "0.9.1+5"
 # ╠═8527d4b0-e6b2-11ec-00f9-49f4f9dd68bd
 # ╠═008d259b-0317-4327-b533-aefd5766684c
 # ╠═b20f44fc-d398-44cb-b349-28233592ac84
-# ╠═bc1eabb0-a4ab-4a47-871a-3927f2852dc3
 # ╠═f4687eea-cd13-40aa-b2fe-d1e35636062f
 # ╠═d529232b-87c2-484c-b2e3-9a87cd6dfe05
 # ╠═4b2ab662-e193-426b-afb9-c665deb05934

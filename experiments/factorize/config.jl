@@ -122,3 +122,61 @@ CONFIG_BEHAVIOR = [ make_config(
     flatten = true,
 
 ) for (ind, (λ, seed, k)) in enumerate(_behavior_params)]
+
+
+
+CONFIG_OPT_CFOS = make_config(
+    flatten = true,
+    name = "best_cfos_low_k",
+    id = "10",
+    constr = (NonNeg(), nothing, nothing, NonNeg(), NonNeg()),
+    λ1 = (0, 0, 10f0, 0, 0),
+    λ2 = (1f2, 0, 0, 0, 0),
+    wb = 0,
+    K = 120,
+    num_iters =  50,
+    opt = ADAM(1f-1),
+)
+
+# Set the behavior params, this includes, k, λ, and the seed.
+_cofs_params = [
+    (λ1, seed, k)
+    for λ1 in 10 .^ (1:1:3)
+    for seed in 1:1
+    for k in vcat(1:2:19, 20:10:300)
+]
+
+# This is an array of parameters, with the goal to find optimzed λ values.
+CONFIG_CFOS = [ make_config(
+    name = "cofs_run_$(ind)",
+    id = "20",
+    # change to non neg
+    constr = (NonNeg(), nothing, nothing, NonNeg(), NonNeg()),
+    # Dynamically change L1
+    λ1 = (0, λ , 10f0, 0, 0),
+    λ2 = (1f2,0, 0, 0, 0),
+    # set wb to zero to run only on the cfos
+    wb = 0,
+    num_iters = 50,
+    K = k,
+    opt = ADAM(1f-1),
+
+) for (ind, (λ, seed, k)) in enumerate(_cofs_params)]
+
+
+# This is an array of parameters, with the goal to find optimzed λ values.
+CONFIG_CFOS_NON_NEG = [ make_config(
+    name = "cofs_run_$(ind)",
+    id = "20",
+    # change to non neg
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    # Dynamically change L1
+    λ1 = (0, λ , 10f0, 0, 0),
+    λ2 = (1f2,0, 0, 0, 0),
+    # set wb to zero to run only on the cfos
+    wb = 0,
+    num_iters = 50,
+    K = k,
+    opt = ADAM(1f-1),
+
+) for (ind, (λ, seed, k)) in enumerate(_cofs_params)]

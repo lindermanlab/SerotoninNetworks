@@ -86,7 +86,8 @@ function run(cfg)
         else
             bson(fos_factor_results_path(cfg.name); results...)
     end
-    return err.bte , sparsity
+    # change this for behavoir vs cfos
+    return err.fte , sparsity
 
 end
 

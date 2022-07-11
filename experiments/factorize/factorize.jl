@@ -83,6 +83,8 @@ function run(cfg)
 
     if cfg.name == "CONFIG_BEHAVIOR"
             bson(fos_factor_results_path(cfg.name, dir="../../data/20-300"); results...)
+        elseif cfg.name == "CONFIG_CFOS_NON_NEG"
+            bson(fos_factor_results_path(cfg.name, dir="../../data/20-300cfos"); results...)
         else
             bson(fos_factor_results_path(cfg.name); results...)
     end

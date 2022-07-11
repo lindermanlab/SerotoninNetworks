@@ -129,21 +129,21 @@ CONFIG_OPT_CFOS = make_config(
     flatten = true,
     name = "best_cfos_low_k",
     id = "10",
-    constr = (NonNeg(), nothing, nothing, NonNeg(), NonNeg()),
+   constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
     λ1 = (0, 0, 10f0, 0, 0),
     λ2 = (1f2, 0, 0, 0, 0),
     wb = 0,
-    K = 120,
-    num_iters =  50,
+    K = 10,
+    num_iters =  250,
     opt = ADAM(1f-1),
 )
 
 # Set the behavior params, this includes, k, λ, and the seed.
 _cofs_params = [
     (λ1, seed, k)
-    for λ1 in 10 .^ (1:1:3)
+    for λ1 in 10 .^ (1:1)
     for seed in 1:1
-    for k in vcat(1:2:19, 20:10:300)
+    for k in vcat(1:1:30)
 ]
 
 # This is an array of parameters, with the goal to find optimzed λ values.

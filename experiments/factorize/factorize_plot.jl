@@ -337,10 +337,13 @@ K
 # ╔═╡ d3f9b0fd-d397-40da-ae1e-52b68f2f6daa
 for k in 1:size(Wj, 2)
 	TiffImages.save(
-		joinpath(DATAPATH, "joint_fos_$(K)_$(k).tif"), 
+		joinpath(DATAPATH, "fos_$(K)_$(k).tif"), 
 		Images.Gray.(make_3d(Hj[:, k]))
 	)
 end
+
+# ╔═╡ eb399776-39d4-4a0c-882d-2eb850b37f75
+
 
 # ╔═╡ a106f966-58cb-4c36-bb82-84813df2b80b
 md"""
@@ -2394,6 +2397,7 @@ version = "3.5.0+0"
 # ╠═ba6ca2c3-44ba-4fae-8c64-2536a7903095
 # ╠═5dae560a-f121-44cc-9667-9871d0a4758a
 # ╠═d3f9b0fd-d397-40da-ae1e-52b68f2f6daa
+# ╠═eb399776-39d4-4a0c-882d-2eb850b37f75
 # ╟─a106f966-58cb-4c36-bb82-84813df2b80b
 # ╟─1575464e-b40a-4076-a18b-a7dca4e3d080
 # ╠═6ffbccdd-4764-4b45-b1f3-8ca288ea9a32

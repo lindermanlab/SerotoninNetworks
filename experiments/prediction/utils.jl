@@ -2,14 +2,15 @@ using Pkg; Pkg.activate(joinpath(@__DIR__, "../../dev"))
 
 using ScikitLearn
 using ScikitLearn.CrossValidation: StratifiedKFold
-using StatsBase: mean
+
+
+using BSON
 
 sk = ScikitLearn
 
 @sk_import linear_model: LogisticRegression
 
 TRAIN_FOLD_SEEDS = 1:3
-
 
 
 
@@ -41,10 +42,8 @@ function train_classifier(
     # Note: some folds may overlap
     for (model_index, θ) in enumerate(models)
         for (fold_index, (train, test)) in enumerate(folds)
-            
             # Fit model
             fit!(θ, X[train, :], y[train])
-    
             # Compute train and test error
             train_scores[model_index, fold_index] = score(sk.predict(θ, X[train, :]), y[train])
             test_scores[model_index, fold_index] = score(sk.predict(θ, X[test, :]), y[test])
@@ -56,8 +55,11 @@ end
 
 
 
+
 # =====
 # SCORING FUNCTIONS
 # =====
 
 accuracy_score(ŷ, y) = sum(ŷ .== y) / length(y)
+
+

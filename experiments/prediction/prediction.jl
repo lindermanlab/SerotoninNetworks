@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.19.5
+# v0.19.4
 
 using Markdown
 using InteractiveUtils
@@ -295,8 +295,6 @@ end
 make_confusion_plot()
 
 # ╔═╡ e20f0b05-2a70-46cb-a057-9f18bd3d5d78
-# ╠═╡ disabled = true
-#=╠═╡
 begin
 	feature_importance = Dict()
 	
@@ -342,10 +340,8 @@ begin
 
 	"Feature importance computed"
 end
-  ╠═╡ =#
 
 # ╔═╡ a7119b44-707c-4f40-bf99-fb9d6e325013
-#=╠═╡
 # Save feature weights
 begin
 	feature_groups = Dict{String, Any}()
@@ -368,10 +364,8 @@ begin
 	NPZ.npzwrite("../../data/prediction/feature_weights.npz", full_feature_weights)
 	"Feature importance saved"
 end
-  ╠═╡ =#
 
 # ╔═╡ b2d70afa-105f-48c9-9b98-efd2cac9c627
-#=╠═╡
 let
 	k = "joint"
 	fig = Figure(resolution=(500, 400))
@@ -384,7 +378,6 @@ let
 	Colorbar(fig[1, 2], hm)
 	fig
 end
-  ╠═╡ =#
 
 # ╔═╡ e549eea4-c6dc-4c73-bdbb-8a2731ef9905
 let

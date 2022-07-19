@@ -37,6 +37,9 @@ stats = StatsBase
 # ╔═╡ 1d5f6399-15a4-42ef-9207-1f8cab07290b
 module tools include("./utils.jl") end
 
+# ╔═╡ e1258ff6-1d36-4253-8875-7dea19938149
+# module tools_fact include("../factorize/util.jl") end
+
 # ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 md"""
 ## Score Datasets
@@ -74,7 +77,7 @@ md"""
 """
 
 # ╔═╡ f53f27f6-eba1-4635-8a43-57e1ff7df98c
-feature_correlation_dataset = :cfos
+feature_correlation_dataset = :cfos_factors
 
 # ╔═╡ 22f0db08-d154-45e7-8019-424e3ca7383d
 function get_feature_groups(X; h=1.0)
@@ -94,7 +97,7 @@ md"""
 drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
 
 # ╔═╡ 85c119f9-6031-4307-a97f-7a423d92fa82
-labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :cfos]
+labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :cfos_factors]
 
 # ╔═╡ e2c18683-f925-463b-94b8-89dc51afb4b2
 labels[2]
@@ -164,10 +167,15 @@ md"""
 # end
 
 # ╔═╡ be179ca3-803c-408c-b660-448e718a3682
-fos_raw = BSON.load("../../data/cfos_data.bson")[:X];
+# fos_raw, train_fos, test_fos = tools_fact.get_fos_data(; 
+#         log_transform= true,
+#         should_center= true,
+#         standardize_voxel_weights= false, 
+#         hidden_pc= 0.2,
+#     )
 
 # ╔═╡ 9e8cda34-3396-4b55-bc94-17a75ec504de
-size(fos_raw)
+# size(fos_raw)
 
 # ╔═╡ 073e7c09-2541-4208-bf08-79dca6e24edb
 md"""
@@ -186,7 +194,7 @@ cfos_factors = BSON.load("../../data/best_cfos_factors/cfos_factor_results_best_
 # ╔═╡ 4d293e55-1af0-4304-8bf6-64f33b9fc9b4
 features = Dict(
 	:cfos_factors => cfos_factors,
-	:cfos_raw => fos_raw,
+	# :cfos_raw => fos_raw,
 	:position => make_data_matrix(m -> normalized_bincount(m.position, NUM_POS)),
 	:velocity => make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL)),
 	:velocity_epoch => make_data_matrix(m -> get_behavior_distribution(m, NUM_EPOCH, keys=["velocity"])),
@@ -289,8 +297,8 @@ function make_confusion_plot()
 
 	hm = nothing
 	for i in 1:3
-		k = [:position, :moseq, :cfos][i]
-		title = ["Position", "Moseq", "cfos"][i]
+		k = [:position, :moseq, :cfos_factors][i]
+		title = ["Position", "Moseq", "cfos_factors"][i]
 		
 		ax = axes[i]
 
@@ -392,7 +400,7 @@ end
 
 # ╔═╡ b2d70afa-105f-48c9-9b98-efd2cac9c627
 let
-	k = "cfos"
+	k = "cfos_factors"
 	fig = Figure(resolution=(500, 400))
 	ax = Axis(fig[1, 1])
 	
@@ -470,6 +478,7 @@ md"""
 # ╠═a69f987f-eaaa-4d6d-a1fe-5810d7e32817
 # ╠═13ff6a6f-4a4c-4bb6-b1d0-49ecc6a04e5a
 # ╠═1d5f6399-15a4-42ef-9207-1f8cab07290b
+# ╠═e1258ff6-1d36-4253-8875-7dea19938149
 # ╠═713c4727-64bb-4ee4-b94c-6d718aec6f46
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 # ╠═a667f215-a073-4874-886d-ae04447ae749

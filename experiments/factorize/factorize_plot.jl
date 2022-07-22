@@ -54,7 +54,7 @@ import StatsBase
 DATAPATH = joinpath(@__DIR__, "../../data/")
 
 # ╔═╡ 0ba9b019-cdea-4fd1-a539-7e75aefa387e
-ATLAS_PATH = joinpath(DATAPATH, "5um_ABA_annotations.nrrd")
+ATLAS_PATH = joinpath(DATAPATH, "25um_ABA_annotations.nrrd")
 
 # ╔═╡ 45352a9d-ed02-44e5-9cce-1d3971cf2ab8
 md"""
@@ -108,10 +108,13 @@ md"""
 """
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
-_atlas = load(ATLAS_PATH).data[1:20:end, 1:20:end, 1:20:end];
+_atlas = load(ATLAS_PATH).data[1:20:end, 1:20:end, 1:20:end]
 
 # ╔═╡ 7cbc9d20-db40-4430-8629-d9518034cf19
 brain_regions = unique(_atlas)
+
+# ╔═╡ 1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
+length(brain_regions)
 
 # ╔═╡ cb7f1a4b-8065-4b28-b443-ea36b7f825b6
 brain_map = Dict(k => i for (i, k) in enumerate(brain_regions))
@@ -119,26 +122,17 @@ brain_map = Dict(k => i for (i, k) in enumerate(brain_regions))
 # ╔═╡ 0187fb1c-bdda-43f1-bfcd-c2ce8b284608
 atlas = [brain_map[z] for z in _atlas];
 
+# ╔═╡ b9ef8122-4336-44b5-88df-32703a949a75
+atlas
+
 # ╔═╡ 98ff25bc-d799-4092-a7f5-caf281241f76
 size(atlas)
 
 # ╔═╡ c7be152f-db8c-4542-ac64-ed997838869d
 dims
 
-# ╔═╡ 261fbe1d-a401-481f-92eb-093430e9f3e3
-# Look at variance explained
-# let
-#   import IterativeSolvers
-# 	M0 = data[:M0]
+# ╔═╡ 73ca8bda-c9d8-499e-9787-53cfbeffae9f
 
-# 	var_total = norm(M0 .* X)^2 / sum(M0)
-# 	var_resid = norm(M0 .* (Wj*Hj' - X))^2 / sum(M0)
-# 	var_explained = var_total - var_resid
-
-# 	σ, L = IterativeSolvers.svdl(X, nsv=25)
-	
-# 	var_explained / var_total, sum(σ.^2 / sum(M0)) / var_total
-# end
 
 # ╔═╡ e7bcc23c-dc22-4c72-ba16-57c2181c51bf
 md"""
@@ -222,6 +216,21 @@ joint_results = BSON.load(joinpath(DATAPATH, "cfos_factor_results_$(joint_name).
 
 # ╔═╡ c9660888-a1b3-4e69-9fb2-dbbee6d189db
 (Wj, Hj, S, E, P), magsj = reorder(joint_results[:θ]...);
+
+# ╔═╡ 261fbe1d-a401-481f-92eb-093430e9f3e3
+# Look at variance explained
+let
+  import IterativeSolvers
+	M0 = data[:M0]
+
+	var_total = norm(M0 .* X)^2 / sum(M0)
+	var_resid = norm(M0 .* (Wj*Hj' - X))^2 / sum(M0)
+	var_explained = var_total - var_resid
+
+	σ, L = IterativeSolvers.svdl(X, nsv=25)
+	
+	var_explained / var_total, sum(σ.^2 / sum(M0)) / var_total
+end
 
 # ╔═╡ 827dde61-4673-4d77-b6c6-83c8d3d1f99a
 Hj[:, 1]
@@ -792,6 +801,7 @@ CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
 Images = "916415d5-f1e6-5110-898d-aaa5f9f070e0"
+IterativeSolvers = "42fd0dbc-a981-5370-80f2-aaf504508153"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 MAT = "23992714-dd62-5051-b70f-ba57cb901cac"
 NRRD = "9bb6cfbd-7763-5393-b1b5-1c8e09872146"
@@ -807,6 +817,7 @@ CairoMakie = "~0.8.8"
 FileIO = "~1.14.0"
 HDF5 = "~0.16.10"
 Images = "~0.25.2"
+IterativeSolvers = "~0.9.2"
 MAT = "~0.10.3"
 NRRD = "~0.6.4"
 PlutoUI = "~0.7.39"
@@ -1468,6 +1479,12 @@ git-tree-sha1 = "fa6287a4469f5e048d763df38279ee729fbd44e5"
 uuid = "c8e1da08-722c-5040-9ed9-7db0dc04731e"
 version = "1.4.0"
 
+[[deps.IterativeSolvers]]
+deps = ["LinearAlgebra", "Printf", "Random", "RecipesBase", "SparseArrays"]
+git-tree-sha1 = "1169632f425f79429f245113b775a0e3d121457c"
+uuid = "42fd0dbc-a981-5370-80f2-aaf504508153"
+version = "0.9.2"
+
 [[deps.IteratorInterfaceExtensions]]
 git-tree-sha1 = "a3f24677c21f5bbe9d2a714f95dcd58337fb2856"
 uuid = "82899510-4779-5014-852e-03e436cf321d"
@@ -1931,6 +1948,11 @@ git-tree-sha1 = "dc84268fe0e3335a62e315a3a7cf2afa7178a734"
 uuid = "c84ed2f1-dad5-54f0-aa8e-dbefe2724439"
 version = "0.4.3"
 
+[[deps.RecipesBase]]
+git-tree-sha1 = "6bf3f380ff52ce0832ddd3a2a7b9538ed1bcca7d"
+uuid = "3cdcf5f2-1ef4-517c-9805-6587b60abb01"
+version = "1.2.1"
+
 [[deps.Reexport]]
 git-tree-sha1 = "45e428421666073eab6f2da5c9d310d99bb12f9b"
 uuid = "189a3867-3050-52da-a836-e630ba90ab69"
@@ -2359,11 +2381,14 @@ version = "3.5.0+0"
 # ╟─3faea637-5c00-4a60-9756-b9265d1181b0
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19
+# ╠═1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
 # ╠═cb7f1a4b-8065-4b28-b443-ea36b7f825b6
 # ╠═0187fb1c-bdda-43f1-bfcd-c2ce8b284608
+# ╠═b9ef8122-4336-44b5-88df-32703a949a75
 # ╠═98ff25bc-d799-4092-a7f5-caf281241f76
 # ╠═c7be152f-db8c-4542-ac64-ed997838869d
 # ╠═261fbe1d-a401-481f-92eb-093430e9f3e3
+# ╠═73ca8bda-c9d8-499e-9787-53cfbeffae9f
 # ╟─e7bcc23c-dc22-4c72-ba16-57c2181c51bf
 # ╠═69c5b395-ae0d-4cfe-876e-f082e2c8a89b
 # ╠═6f4ba581-dc90-41f0-b7de-8d9a49425dba

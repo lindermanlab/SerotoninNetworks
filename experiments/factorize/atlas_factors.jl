@@ -4,6 +4,16 @@
 using Markdown
 using InteractiveUtils
 
+# This Pluto notebook uses @bind for interactivity. When running this notebook outside of Pluto, the following 'mock version' of @bind gives bound variables a default value (instead of an error).
+macro bind(def, element)
+    quote
+        local iv = try Base.loaded_modules[Base.PkgId(Base.UUID("6e696c72-6542-2067-7265-42206c756150"), "AbstractPlutoDingetjes")].Bonds.initial_value catch; b -> missing; end
+        local el = $(esc(element))
+        global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : iv(el)
+        el
+    end
+end
+
 # ╔═╡ b785ab66-016f-4db5-820d-a5470e07ea88
 using LinearAlgebra
 
@@ -40,17 +50,23 @@ using HDF5
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
 import StatsBase
 
-# ╔═╡ 0ba9b019-cdea-4fd1-a539-7e75aefa387e
-md"""
-### Load Atlas
-"""
+# ╔═╡ 67307a10-8869-46b4-baf7-ff5c6b92eb2e
 
-# ╔═╡ e96bffc8-7cb1-43a4-974c-bce6ed855396
+
+# ╔═╡ 06ff0b5d-cfee-4d4f-b042-18bc542aaa90
+
+
+# ╔═╡ 6cf30fdb-7bae-471b-88e9-b1d991233065
 DATAPATH = joinpath(@__DIR__, "../../data/")
 
 # ╔═╡ 6c7109d5-3dd1-4197-a555-3f08d6b9987e
 ATLAS_PATH = joinpath(DATAPATH, "25um_ABA_annotations.nrrd")
 
+
+# ╔═╡ 0ba9b019-cdea-4fd1-a539-7e75aefa387e
+md"""
+### Load Atlas
+"""
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
 _atlas = load(ATLAS_PATH).data[1:20:end, 1:20:end, 1:20:end]
@@ -98,6 +114,18 @@ end
 # ╔═╡ 52f53d89-da8f-4d2d-9165-865f982a2e09
 mean(atlas_mask)
 
+# ╔═╡ 4132a825-63e1-4d7f-b78d-16a729419a1b
+maximum(atlas_mask)
+
+# ╔═╡ 5850b48d-e2a9-4dce-8281-fe6930b64081
+minimum(atlas_mask)
+
+# ╔═╡ 14f68a16-46cc-4254-a904-01553bde70b1
+atlas_mask
+
+# ╔═╡ 525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
+size(atlas_mask)
+
 # ╔═╡ 9a8f9451-fd00-4d84-a30c-70120906e9d0
 md"""
 ## Load RAW CFOS
@@ -113,6 +141,68 @@ end
 
 # ╔═╡ d488a287-9e2e-4403-8df9-89a5e7c4a850
 size(fos_raw)
+
+# ╔═╡ 40f98034-db1b-4efa-b04a-89a7eda9f7c3
+md"""
+More data pre processing. Including batch normilization and log tranform.
+"""
+
+# ╔═╡ 93c71daf-bbfb-45bd-9ba3-924356bc7384
+X_batch = fos_raw ./ (sum(fos_raw, dims=2) / 1f6)
+
+# ╔═╡ 512a2e3a-491a-4aa7-a1d6-01c6d63ab2cc
+X_norm = log.(X_batch.+ 1)
+
+# ╔═╡ cc016cf3-40da-4a39-9c2a-2219ec4a5bbd
+X_tensor = reshape(X_norm, (168,89,95,80))
+
+# ╔═╡ 94ce409c-89b1-4260-936e-8e29cc1cdcea
+md"""
+## Create Regions
+"""
+
+# ╔═╡ daee5969-2162-4d14-a12d-ae4541d212e6
+# for region in range(1,211)
+# 	for mouse in range(1,168)
+		
+# 	end
+# end
+
+# ╔═╡ 199b41d6-e732-48a0-83ee-dbe4fa090bc5
+begin
+	regions = Dict()
+	for region in range(1,211)
+		regions[region] = (atlas_mask .== region)
+	end
+	
+	mouse_atlas_act = zeros(168, 211)
+	for mouse in range(1,168)
+		for region in range(1,211)
+			region_mask = regions[region]
+			mouse_atlas_act[mouse, region] = sum(X_tensor[mouse, :, :, :] .* region_mask[1:89, :, :])
+		end
+	end
+end
+
+# ╔═╡ f567ce7f-9ab1-4059-9dfb-c675aeeff753
+mouse_atlas_act
+
+# ╔═╡ 0812449c-d2c7-4dfe-80c2-0df8cd92be52
+bson(joinpath(DATAPATH, "atlas_factors.bson"), Dict(:data=>mouse_atlas_act))
+
+# ╔═╡ 17f0d678-64c8-408c-a6fa-485959b6fcb5
+md"mouse: $(@bind mouse PlutoUI.Slider(1:168; show_value=true))"
+
+# ╔═╡ fa68fb31-820c-4cb1-bdc8-9a872f9bdf86
+md"Z position: $(@bind z PlutoUI.Slider(1:dims[3]; show_value=true))"
+
+# ╔═╡ 3e28dce8-ab4f-413d-831a-bcf29ff95c41
+begin
+	f = Figure()
+	CairoMakie.heatmap(f[1,1], atlas_mask[:, :, z], colorrange = (1, 211), colormap=:bluesreds)
+	CairoMakie.heatmap(f[1,2], X_tensor[mouse, :, :, z], colorrange = (-4, 4), colormap=:bluesreds)
+	f
+end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -131,13 +221,13 @@ TiffImages = "731e570b-9d59-4bfa-96dc-6df516fadf69"
 
 [compat]
 BSON = "~0.3.5"
-CairoMakie = "~0.8.8"
+CairoMakie = "~0.8.12"
 FileIO = "~1.14.0"
 HDF5 = "~0.16.10"
 NRRD = "~0.6.4"
 PlutoUI = "~0.7.39"
 ScikitLearn = "~0.6.4"
-StatsBase = "~0.33.18"
+StatsBase = "~0.33.19"
 TiffImages = "~0.6.0"
 """
 
@@ -228,9 +318,9 @@ version = "1.0.5"
 
 [[deps.CairoMakie]]
 deps = ["Base64", "Cairo", "Colors", "FFTW", "FileIO", "FreeType", "GeometryBasics", "LinearAlgebra", "Makie", "SHA"]
-git-tree-sha1 = "76d499235febafad126b229e8d5027800a91874d"
+git-tree-sha1 = "0483b660cfc7bff57e986c6d5af5179bcccdd8dc"
 uuid = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
-version = "0.8.8"
+version = "0.8.12"
 
 [[deps.Cairo_jll]]
 deps = ["Artifacts", "Bzip2_jll", "Fontconfig_jll", "FreeType2_jll", "Glib_jll", "JLLWrappers", "LZO_jll", "Libdl", "Pixman_jll", "Pkg", "Xorg_libXext_jll", "Xorg_libXrender_jll", "Zlib_jll", "libpng_jll"]
@@ -246,15 +336,15 @@ version = "0.5.1"
 
 [[deps.ChainRulesCore]]
 deps = ["Compat", "LinearAlgebra", "SparseArrays"]
-git-tree-sha1 = "2dd813e5f2f7eec2d1268c57cf2373d3ee91fcea"
+git-tree-sha1 = "80ca332f6dcb2508adba68f22f551adb2d00a624"
 uuid = "d360d2e6-b24c-11e9-a2a3-2a2ae2dbcce4"
-version = "1.15.1"
+version = "1.15.3"
 
 [[deps.ChangesOfVariables]]
 deps = ["ChainRulesCore", "LinearAlgebra", "Test"]
-git-tree-sha1 = "1e315e3f4b0b7ce40feded39c73049692126cf53"
+git-tree-sha1 = "38f7a08f19d8810338d4f5085211c7dfa5d5bdd8"
 uuid = "9e997f8a-9a97-42d5-a9f1-ce6bfc15e2c0"
-version = "0.1.3"
+version = "0.1.4"
 
 [[deps.CodecZlib]]
 deps = ["TranscodingStreams", "Zlib_jll"]
@@ -315,10 +405,9 @@ uuid = "187b0558-2788-49d3-abe0-74a17ed4e7c9"
 version = "1.4.0"
 
 [[deps.Contour]]
-deps = ["StaticArrays"]
-git-tree-sha1 = "9f02045d934dc030edad45944ea80dbd1f0ebea7"
+git-tree-sha1 = "d05d9e7b7aedff4e5b51a029dced05cfb6125781"
 uuid = "d38c429a-6771-53c6-b99e-75d170b6e991"
-version = "0.5.7"
+version = "0.6.2"
 
 [[deps.Crayons]]
 git-tree-sha1 = "249fe38abf76d48563e2f4556bebd215aa317e15"
@@ -367,15 +456,15 @@ uuid = "8ba89e20-285c-5b6f-9357-94700520ee1b"
 
 [[deps.Distributions]]
 deps = ["ChainRulesCore", "DensityInterface", "FillArrays", "LinearAlgebra", "PDMats", "Printf", "QuadGK", "Random", "SparseArrays", "SpecialFunctions", "Statistics", "StatsBase", "StatsFuns", "Test"]
-git-tree-sha1 = "d530092b57aef8b96b27694e51c575b09c7f0b2e"
+git-tree-sha1 = "429077fd74119f5ac495857fd51f4120baf36355"
 uuid = "31c24e10-a181-5473-b8eb-7969acd0382f"
-version = "0.25.64"
+version = "0.25.65"
 
 [[deps.DocStringExtensions]]
 deps = ["LibGit2"]
-git-tree-sha1 = "b19534d1895d702889b219c382a6e18010797f0b"
+git-tree-sha1 = "c5544d8abb854e306b7b2f799ab31cdba527ccae"
 uuid = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
-version = "0.8.6"
+version = "0.9.0"
 
 [[deps.Downloads]]
 deps = ["ArgTools", "LibCURL", "NetworkOptions"]
@@ -406,10 +495,10 @@ uuid = "c87230d0-a227-11e9-1b43-d7ebe4e7570a"
 version = "0.4.1"
 
 [[deps.FFMPEG_jll]]
-deps = ["Artifacts", "Bzip2_jll", "FreeType2_jll", "FriBidi_jll", "JLLWrappers", "LAME_jll", "Libdl", "Ogg_jll", "OpenSSL_jll", "Opus_jll", "Pkg", "Zlib_jll", "libass_jll", "libfdk_aac_jll", "libvorbis_jll", "x264_jll", "x265_jll"]
-git-tree-sha1 = "d8a578692e3077ac998b50c0217dfd67f21d1e5f"
+deps = ["Artifacts", "Bzip2_jll", "FreeType2_jll", "FriBidi_jll", "JLLWrappers", "LAME_jll", "Libdl", "Ogg_jll", "OpenSSL_jll", "Opus_jll", "Pkg", "Zlib_jll", "libaom_jll", "libass_jll", "libfdk_aac_jll", "libvorbis_jll", "x264_jll", "x265_jll"]
+git-tree-sha1 = "ccd479984c7838684b3ac204b716c89955c76623"
 uuid = "b22a6f82-2f65-5046-a5b2-351ab43fb4e5"
-version = "4.4.0+0"
+version = "4.4.2+0"
 
 [[deps.FFTW]]
 deps = ["AbstractFFTs", "FFTW_jll", "LinearAlgebra", "MKL_jll", "Preferences", "Reexport"]
@@ -513,9 +602,9 @@ version = "1.3.14+0"
 
 [[deps.GridLayoutBase]]
 deps = ["GeometryBasics", "InteractiveUtils", "Observables"]
-git-tree-sha1 = "9d9c9b62f0f63242b8f5a9c33bbcda5f3ac5c551"
+git-tree-sha1 = "53c7e69a6ffeb26bd594f5a1421b889e7219eeaa"
 uuid = "3955a311-db13-416c-9275-1d80ed98e5e9"
-version = "0.7.10"
+version = "0.9.0"
 
 [[deps.Grisu]]
 git-tree-sha1 = "53bb909d1151e57e2484c3d1b53e19552b887fb2"
@@ -541,10 +630,10 @@ uuid = "2e76f6c2-a576-52d4-95c1-20adfe4de566"
 version = "2.8.1+1"
 
 [[deps.HypergeometricFunctions]]
-deps = ["DualNumbers", "LinearAlgebra", "SpecialFunctions", "Test"]
-git-tree-sha1 = "cb7099a0109939f16a4d3b572ba8396b1f6c7c31"
+deps = ["DualNumbers", "LinearAlgebra", "OpenLibm_jll", "SpecialFunctions", "Test"]
+git-tree-sha1 = "709d864e3ed6e3545230601f94e11ebc65994641"
 uuid = "34004b35-14d8-5ef3-9330-4cdb6864b03a"
-version = "0.3.10"
+version = "0.3.11"
 
 [[deps.Hyperscript]]
 deps = ["Test"]
@@ -684,9 +773,9 @@ version = "2.1.2+0"
 
 [[deps.KernelDensity]]
 deps = ["Distributions", "DocStringExtensions", "FFTW", "Interpolations", "StatsBase"]
-git-tree-sha1 = "591e8dc09ad18386189610acafb970032c519707"
+git-tree-sha1 = "0a7ca818440ce8c70ebb5d42ac4ebf3205675f04"
 uuid = "5ab0869b-81aa-558d-bb23-cbf5423bbe9b"
-version = "0.6.3"
+version = "0.6.4"
 
 [[deps.LAME_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -775,9 +864,9 @@ uuid = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
 
 [[deps.LogExpFunctions]]
 deps = ["ChainRulesCore", "ChangesOfVariables", "DocStringExtensions", "InverseFunctions", "IrrationalConstants", "LinearAlgebra"]
-git-tree-sha1 = "09e4b894ce6a976c354a69041a04748180d43637"
+git-tree-sha1 = "7c88f63f9f0eb5929f15695af9a4d7d3ed278a91"
 uuid = "2ab3a3ac-af41-5b50-aa03-7779005ae688"
-version = "0.3.15"
+version = "0.3.16"
 
 [[deps.Logging]]
 uuid = "56ddb016-857b-54e1-b83d-db4d58db5568"
@@ -796,15 +885,15 @@ version = "0.5.9"
 
 [[deps.Makie]]
 deps = ["Animations", "Base64", "ColorBrewer", "ColorSchemes", "ColorTypes", "Colors", "Contour", "Distributions", "DocStringExtensions", "FFMPEG", "FileIO", "FixedPointNumbers", "Formatting", "FreeType", "FreeTypeAbstraction", "GeometryBasics", "GridLayoutBase", "ImageIO", "IntervalSets", "Isoband", "KernelDensity", "LaTeXStrings", "LinearAlgebra", "MakieCore", "Markdown", "Match", "MathTeXEngine", "Observables", "OffsetArrays", "Packing", "PlotUtils", "PolygonOps", "Printf", "Random", "RelocatableFolders", "Serialization", "Showoff", "SignedDistanceFields", "SparseArrays", "Statistics", "StatsBase", "StatsFuns", "StructArrays", "UnicodeFun"]
-git-tree-sha1 = "b0946fd8f4f981210980bef0a7ed63ab5fb4206f"
+git-tree-sha1 = "c27ed640732b1e9bd7bb8f40d987873d8f5b4bca"
 uuid = "ee78f7c6-11fb-53f2-987a-cfe4a2b5a57a"
-version = "0.17.8"
+version = "0.17.12"
 
 [[deps.MakieCore]]
 deps = ["Observables"]
-git-tree-sha1 = "469221640e5e798b52877fd12c596204cee05df1"
+git-tree-sha1 = "9bd42b962d5c6182fa0d74b1970edb075fe313e5"
 uuid = "20f20a25-4f0e-4fdf-b5d1-57303727442b"
-version = "0.3.4"
+version = "0.3.6"
 
 [[deps.MappedArrays]]
 git-tree-sha1 = "e8b359ef06ec72e8c030463fe02efe5527ee5142"
@@ -855,9 +944,10 @@ uuid = "9bb6cfbd-7763-5393-b1b5-1c8e09872146"
 version = "0.6.4"
 
 [[deps.NaNMath]]
-git-tree-sha1 = "737a5957f387b17e74d4ad2f440eb330b39a62c5"
+deps = ["OpenLibm_jll"]
+git-tree-sha1 = "a7c3d1da1189a1c2fe843a3bfa04d18d20eb3211"
 uuid = "77ba4419-2d1f-58cd-9bb1-8ffee604a2e3"
-version = "1.0.0"
+version = "1.0.1"
 
 [[deps.Netpbm]]
 deps = ["FileIO", "ImageCore"]
@@ -907,9 +997,9 @@ uuid = "05823500-19ac-5b8b-9628-191a04bc5112"
 
 [[deps.OpenSSL_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
-git-tree-sha1 = "9a36165cf84cff35851809a40a928e1103702013"
+git-tree-sha1 = "e60321e3f2616584ff98f0a4f18d98ae6f89bbb3"
 uuid = "458c3c95-2e84-50aa-8efc-19380b2a3a95"
-version = "1.1.16+0"
+version = "1.1.17+0"
 
 [[deps.OpenSpecFun_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "JLLWrappers", "Libdl", "Pkg"]
@@ -936,9 +1026,9 @@ version = "8.44.0+0"
 
 [[deps.PDMats]]
 deps = ["LinearAlgebra", "SparseArrays", "SuiteSparse"]
-git-tree-sha1 = "9351c1a6c0e922cc862bd96822a98c9029a6d142"
+git-tree-sha1 = "cf494dca75a69712a72b80bc48f59dcf3dea63ec"
 uuid = "90014a1f-27ba-587c-ab20-58faa44d9150"
-version = "0.11.15"
+version = "0.11.16"
 
 [[deps.PNGFiles]]
 deps = ["Base64", "CEnum", "ImageCore", "IndirectArrays", "OffsetArrays", "libpng_jll"]
@@ -1119,9 +1209,9 @@ version = "3.4.1"
 
 [[deps.ScanByte]]
 deps = ["Libdl", "SIMD"]
-git-tree-sha1 = "8c3e2c64dac132efa8828b1b045a47cbf0881def"
+git-tree-sha1 = "2436b15f376005e8790e318329560dcc67188e84"
 uuid = "7b38b023-a4d7-4c5e-8d43-3f3097f304eb"
-version = "0.3.2"
+version = "0.3.3"
 
 [[deps.ScikitLearn]]
 deps = ["Compat", "Conda", "DataFrames", "Distributed", "IterTools", "LinearAlgebra", "MacroTools", "Parameters", "Printf", "PyCall", "Random", "ScikitLearnBase", "SparseArrays", "StatsBase", "VersionParsing"]
@@ -1137,9 +1227,9 @@ version = "0.5.0"
 
 [[deps.Scratch]]
 deps = ["Dates"]
-git-tree-sha1 = "0b4b7f1393cff97c33891da2a0bf69c6ed241fda"
+git-tree-sha1 = "f94f779c94e58bf9ea243e77a37e16d9de9126bd"
 uuid = "6c6a2e73-6563-6170-7368-637461726353"
-version = "1.1.0"
+version = "1.1.1"
 
 [[deps.Serialization]]
 uuid = "9e88b42a-f829-5b0c-bbe9-9e923198166b"
@@ -1199,9 +1289,9 @@ version = "0.1.1"
 
 [[deps.StaticArrays]]
 deps = ["LinearAlgebra", "Random", "StaticArraysCore", "Statistics"]
-git-tree-sha1 = "9f8a5dc5944dc7fbbe6eb4180660935653b0a9d9"
+git-tree-sha1 = "23368a3313d12a2326ad0035f0db0c0966f438ef"
 uuid = "90137ffa-7385-5640-81b9-e52037218182"
-version = "1.5.0"
+version = "1.5.2"
 
 [[deps.StaticArraysCore]]
 git-tree-sha1 = "66fe9eb253f910fe8cf161953880cfdaef01cdf0"
@@ -1220,9 +1310,9 @@ version = "1.4.0"
 
 [[deps.StatsBase]]
 deps = ["DataAPI", "DataStructures", "LinearAlgebra", "LogExpFunctions", "Missings", "Printf", "Random", "SortingAlgorithms", "SparseArrays", "Statistics", "StatsAPI"]
-git-tree-sha1 = "48598584bacbebf7d30e20880438ed1d24b7c7d6"
+git-tree-sha1 = "472d044a1c8df2b062b23f222573ad6837a615ba"
 uuid = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
-version = "0.33.18"
+version = "0.33.19"
 
 [[deps.StatsFuns]]
 deps = ["ChainRulesCore", "HypergeometricFunctions", "InverseFunctions", "IrrationalConstants", "LogExpFunctions", "Reexport", "Rmath", "SpecialFunctions"]
@@ -1392,6 +1482,12 @@ git-tree-sha1 = "51b5eeb3f98367157a7a12a1fb0aa5328946c03c"
 uuid = "9a68df92-36a6-505f-a73e-abb412b6bfb4"
 version = "0.2.3+0"
 
+[[deps.libaom_jll]]
+deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
+git-tree-sha1 = "3a2ea60308f0996d26f1e5354e10c24e9ef905d4"
+uuid = "a4ae2306-e953-59d6-aa16-d00cac43593b"
+version = "3.4.0+0"
+
 [[deps.libass_jll]]
 deps = ["Artifacts", "Bzip2_jll", "FreeType2_jll", "FriBidi_jll", "HarfBuzz_jll", "JLLWrappers", "Libdl", "Pkg", "Zlib_jll"]
 git-tree-sha1 = "5982a94fcba20f02f42ace44b9894ee2b140fe47"
@@ -1457,9 +1553,11 @@ version = "3.5.0+0"
 # ╠═a736272f-4802-408e-b99b-046ae10cdeed
 # ╠═63737ad6-b700-4cae-b787-0e7c1439181c
 # ╠═e3b5b96d-adf1-47f5-8abd-c3746be1d569
+# ╠═67307a10-8869-46b4-baf7-ff5c6b92eb2e
+# ╠═06ff0b5d-cfee-4d4f-b042-18bc542aaa90
+# ╠═6cf30fdb-7bae-471b-88e9-b1d991233065
 # ╠═6c7109d5-3dd1-4197-a555-3f08d6b9987e
 # ╠═0ba9b019-cdea-4fd1-a539-7e75aefa387e
-# ╠═e96bffc8-7cb1-43a4-974c-bce6ed855396
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19
 # ╠═1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
@@ -1471,11 +1569,27 @@ version = "3.5.0+0"
 # ╠═ab7b4909-f5d1-4522-a24c-9395e2114654
 # ╠═fe53bea2-bcb1-4a35-a696-41d20430096d
 # ╠═52f53d89-da8f-4d2d-9165-865f982a2e09
+# ╠═4132a825-63e1-4d7f-b78d-16a729419a1b
+# ╠═5850b48d-e2a9-4dce-8281-fe6930b64081
+# ╠═14f68a16-46cc-4254-a904-01553bde70b1
+# ╠═525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
 # ╠═9a8f9451-fd00-4d84-a30c-70120906e9d0
 # ╠═e10bc963-023d-4340-b892-4e44a07e2b33
 # ╠═d488a287-9e2e-4403-8df9-89a5e7c4a850
+# ╠═40f98034-db1b-4efa-b04a-89a7eda9f7c3
+# ╠═93c71daf-bbfb-45bd-9ba3-924356bc7384
+# ╠═512a2e3a-491a-4aa7-a1d6-01c6d63ab2cc
+# ╠═cc016cf3-40da-4a39-9c2a-2219ec4a5bbd
 # ╠═3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 # ╠═00ae330d-d572-4af3-942f-935a012ad2c1
 # ╠═6ffbccdd-4764-4b45-b1f3-8ca288ea9a32
+# ╠═94ce409c-89b1-4260-936e-8e29cc1cdcea
+# ╠═daee5969-2162-4d14-a12d-ae4541d212e6
+# ╠═199b41d6-e732-48a0-83ee-dbe4fa090bc5
+# ╠═f567ce7f-9ab1-4059-9dfb-c675aeeff753
+# ╠═0812449c-d2c7-4dfe-80c2-0df8cd92be52
+# ╠═17f0d678-64c8-408c-a6fa-485959b6fcb5
+# ╠═fa68fb31-820c-4cb1-bdc8-9a872f9bdf86
+# ╠═3e28dce8-ab4f-413d-831a-bcf29ff95c41
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

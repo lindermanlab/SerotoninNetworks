@@ -77,7 +77,7 @@ md"""
 """
 
 # ╔═╡ f53f27f6-eba1-4635-8a43-57e1ff7df98c
-feature_correlation_dataset = :cfos_factors
+feature_correlation_dataset = :atlas_cfos_regions
 
 # ╔═╡ 22f0db08-d154-45e7-8019-424e3ca7383d
 function get_feature_groups(X; h=1.0)
@@ -97,7 +97,7 @@ md"""
 drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
 
 # ╔═╡ 85c119f9-6031-4307-a97f-7a423d92fa82
-labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :cfos_factors]
+labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :cfos_factors, :atlas_cfos_regions]
 
 # ╔═╡ e2c18683-f925-463b-94b8-89dc51afb4b2
 labels[2]
@@ -106,7 +106,7 @@ labels[2]
 num_datasets = length(labels)
 
 # ╔═╡ 3d3a0d65-b254-449a-9f66-da66e42157bc
-short_labels = ["p", "v", "m", "mv", "ve", "me", "mve", "cfos"]
+short_labels = ["p", "v", "m", "mv", "ve", "me", "mve", "cfos", "atlas"]
 
 # ╔═╡ fa9aa0a3-0ce4-4aff-bc5c-c7e0068b1426
 md"""
@@ -191,9 +191,24 @@ md"""
 # ╔═╡ 50fde87c-147c-4947-8419-748ff3d9ef5f
 cfos_factors = BSON.load("../../data/best_cfos_factors/cfos_factor_results_best_low_k.bson")[:θ][1];
 
+# ╔═╡ 493c4220-b1a1-4297-bed5-762d43089f18
+size(cfos_factors)
+
+# ╔═╡ 4cc0cc0d-bc7d-4900-b914-c6b4891d8e71
+cfos_factors
+
+# ╔═╡ dacc5fe6-b131-407c-ba9b-125c18b40050
+md"""
+## Atlas Brain Regions
+"""
+
+# ╔═╡ b5fbbeb5-f61b-42d0-89cb-6780a073a79d
+cfos_regions = BSON.load("../../data/atlas_factors.bson")[:data]
+
 # ╔═╡ 4d293e55-1af0-4304-8bf6-64f33b9fc9b4
 features = Dict(
 	:cfos_factors => cfos_factors,
+	:atlas_cfos_regions => cfos_regions,
 	# :cfos_raw => fos_raw,
 	:position => make_data_matrix(m -> normalized_bincount(m.position, NUM_POS)),
 	:velocity => make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL)),
@@ -297,8 +312,8 @@ function make_confusion_plot()
 
 	hm = nothing
 	for i in 1:3
-		k = [:position, :moseq, :cfos_factors][i]
-		title = ["Position", "Moseq", "cfos_factors"][i]
+		k = [:moseq_velocity_epoch, :cfos_factors, :atlas_cfos_regions][i]
+		title = ["Moseq velocity epoch", "Cfos", "Atlas Regions"][i]
 		
 		ax = axes[i]
 
@@ -529,6 +544,10 @@ md"""
 # ╠═4e7d8bff-3115-4e66-9244-89f1d57fff09
 # ╠═8ff3f4dd-7e07-4d9c-8a0e-09e8c6e5a8a3
 # ╠═50fde87c-147c-4947-8419-748ff3d9ef5f
+# ╠═493c4220-b1a1-4297-bed5-762d43089f18
+# ╠═4cc0cc0d-bc7d-4900-b914-c6b4891d8e71
+# ╠═dacc5fe6-b131-407c-ba9b-125c18b40050
+# ╠═b5fbbeb5-f61b-42d0-89cb-6780a073a79d
 # ╟─b69b05fb-177e-4b17-9629-535125ff58ba
 # ╠═497cd785-66a0-4aff-a0a0-489132f54446
 # ╠═3802d6dd-431c-411b-bc3e-787b5fb7c94a

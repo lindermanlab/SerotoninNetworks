@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.19.4
+# v0.19.8
 
 using Markdown
 using InteractiveUtils
@@ -103,16 +103,16 @@ begin
 	function make_3d(vals)
 		return reshape(vals, dims...)
 	end
-	function filtered_brain_fig(drug, x, y, z, pvals, acts, label)
-		fig = Figure(resolution=(800, 300), fontsize=14)
+	function coronal_brain_slices(drug, y, pvals)
+		fig = Figure(resolution=(800, 800), fontsize=14)
 	
 		# Heatmap
-		axL = Axis(fig[1,1])
-		hm = CairoMakie.heatmap!(axL, make_3d(pvals[drug, :])[:, z, :], colorrange = (-40, 40), colormap=:bluesreds)
-		axL.title = "z=$(round(z/maximum(dims[2]), digits=2))"
+		axL = Axis(fig[1,1], aspect = 1)
+		hm = CairoMakie.heatmap!(axL, make_3d(pvals[drug, :])[:, y, end:-1:1], colorrange = (-40, 40), colormap=:bluesreds)
+		axL.title = "Coronal Slice at y=$(round(y/maximum(dims[2]), digits=2))"
 	
 		# Colorbar
-		cb = Colorbar(fig[1, 2], hm)
+		cb = Colorbar(fig[1, 2], hm, label="Signed Log P-Val for difference from saline (2 sided t-test, equal var)")
 		
 		return fig
 	end
@@ -122,16 +122,10 @@ end
 md"Drug: $(@bind d PlutoUI.Slider(1:9; show_value=true))"
 
 # ╔═╡ e958e1af-b7e8-47e8-8c11-40693db9cbd6
-md"Slice: $(@bind z PlutoUI.Slider(1:dims[2]; show_value=true))"
-
-# ╔═╡ a428bb97-cfd4-4aef-acac-a51ee14723f2
-md"X position: $(@bind x PlutoUI.Slider(1:dims[1]; show_value=true))"
-
-# ╔═╡ 74cbbe91-68a6-48bb-8a87-82403c8f51b8
-md"Y position: $(@bind yc PlutoUI.Slider(1:dims[3]; show_value=true))"
+md"Coronal Slice: $(@bind yf PlutoUI.Slider(1:dims[2]; show_value=true))"
 
 # ╔═╡ 799f9c86-91fc-4847-9aa1-fa6ccdc46ff3
-filtered_brain_fig(d, x, yc, z, log_pvals, X, y)
+coronal_brain_slices(d,yf, sign_log_pvals)
 
 # ╔═╡ 8ef79a5e-71ad-49e1-9700-02659fc8b599
 md"Drug: $(@bind d3 PlutoUI.Slider(1:9; show_value=true))"
@@ -151,14 +145,17 @@ md"BH: $(@bind bh PlutoUI.Slider(0:1; show_value=true))"
 # ╔═╡ bb98a2f4-133b-459a-859f-8231e5be6d20
 begin
 	f = Figure()
+	# ax1 = Axis(f[1,1])
+	# ax2 = Axis(f[1,2])
 	if bh == 1
-		CairoMakie.heatmap(f[1,1], make_3d(bh_sign_log_pvals[d3, :])[:, z3, :], colorrange = (-40, 40), colormap=:bluesreds)
+		CairoMakie.heatmap(f[1,1], make_3d(bh_sign_log_pvals[d3, :])[:, y3, end:-1:1], colorrange = (-40, 40), colormap=:bluesreds)
 	else
-		CairoMakie.heatmap(f[1,1], make_3d(sign_log_pvals[d3, :])[:, z3, :], colorrange = (-40, 40), colormap=:bluesreds)
+		CairoMakie.heatmap(f[1,1], make_3d(sign_log_pvals[d3, :])[:, y3, end:-1:1], colorrange = (-40, 40), colormap=:bluesreds, aspect = 1)
 	end
-	CairoMakie.scatter!(f[1,1], [x3], [y3]; marker='😃', markersize=10)
-	hist(f[1,2], reshape(X[y .== d3,:], Tuple(append!([sum(y .== d3)], collect(dims))))[:, x3, z3, y3], normalization = :probability)
-	hist!(f[1,2], reshape(X[y .== 10,:], Tuple(append!([sum(y .== 10)], collect(dims))))[:, x3, z3, y3], normalization = :probability)
+	CairoMakie.scatter!(f[1,1], [x3], [z3]; marker='😃', markersize=10)
+	
+	CairoMakie.hist(f[1,2], reshape(X[y .== d3,:], Tuple(append!([sum(y .== d3)], collect(dims))))[:, x3, y3, dims[3] - z3], normalization = :probability)
+	CairoMakie.hist!(f[1,2], reshape(X[y .== 10,:], Tuple(append!([sum(y .== 10)], collect(dims))))[:, x3, y3, dims[3] - z3], normalization = :probability)
 	f
 end
 
@@ -197,7 +194,7 @@ StatsBase = "~0.33.16"
 PLUTO_MANIFEST_TOML_CONTENTS = """
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.7.2"
+julia_version = "1.7.3"
 manifest_format = "2.0"
 
 [[deps.AbstractFFTs]]
@@ -423,7 +420,7 @@ uuid = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 version = "0.8.6"
 
 [[deps.Downloads]]
-deps = ["ArgTools", "LibCURL", "NetworkOptions"]
+deps = ["ArgTools", "FileWatching", "LibCURL", "NetworkOptions"]
 uuid = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 
 [[deps.DualNumbers]]
@@ -473,6 +470,9 @@ deps = ["Pkg", "Requires", "UUIDs"]
 git-tree-sha1 = "9267e5f50b0e12fdfd5a2455534345c4cf2c7f7a"
 uuid = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 version = "1.14.0"
+
+[[deps.FileWatching]]
+uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 
 [[deps.FillArrays]]
 deps = ["LinearAlgebra", "Random", "SparseArrays", "Statistics"]
@@ -1662,10 +1662,8 @@ version = "0.9.1+5"
 # ╠═4b2ab662-e193-426b-afb9-c665deb05934
 # ╠═58433213-8927-44b6-a8b5-cbfede402e00
 # ╠═598286a7-d3a1-473c-84c1-7c7870df9661
-# ╠═bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
-# ╠═e958e1af-b7e8-47e8-8c11-40693db9cbd6
-# ╠═a428bb97-cfd4-4aef-acac-a51ee14723f2
-# ╠═74cbbe91-68a6-48bb-8a87-82403c8f51b8
+# ╟─bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
+# ╟─e958e1af-b7e8-47e8-8c11-40693db9cbd6
 # ╠═799f9c86-91fc-4847-9aa1-fa6ccdc46ff3
 # ╟─8ef79a5e-71ad-49e1-9700-02659fc8b599
 # ╟─7d60bb71-58f0-4d92-b71a-491b55f47071

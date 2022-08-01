@@ -65,8 +65,11 @@ ATLAS_PATH = joinpath(DATAPATH, "25um_ABA_annotations.nrrd")
 
 # ╔═╡ 0ba9b019-cdea-4fd1-a539-7e75aefa387e
 md"""
-### Load Atlas
+### Load Atlas Alan Brain Regions
 """
+
+# ╔═╡ 1ad97af8-a41e-426e-86c5-290c2d2ab235
+
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
 _atlas = load(ATLAS_PATH).data[1:20:end, 1:20:end, 1:20:end]
@@ -133,14 +136,26 @@ md"""
 
 # ╔═╡ e10bc963-023d-4340-b892-4e44a07e2b33
 begin
-	FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
+	FOS_DATA = joinpath(DATAPATH, "cfos_data_update.bson")
 	cfos_data = BSON.load(FOS_DATA)
 	fos_raw = cfos_data[:X]
 	dims = cfos_data[:dims]
 end
 
+# ╔═╡ 3248bab0-06a3-41c5-9d66-77ea6d25f313
+cfos_data[:ids]
+
+# ╔═╡ e3e9d9bc-3c3d-4f30-84cb-94d7442bf626
+cfos_data[:X]
+
+# ╔═╡ d543e7d1-26d8-4d1f-a8fa-7f0d86a8dafd
+cfos_data
+
 # ╔═╡ d488a287-9e2e-4403-8df9-89a5e7c4a850
 size(fos_raw)
+
+# ╔═╡ 364a174a-a3a4-4116-bc33-052add2d3502
+fos_raw[1]
 
 # ╔═╡ 40f98034-db1b-4efa-b04a-89a7eda9f7c3
 md"""
@@ -169,6 +184,7 @@ md"""
 # end
 
 # ╔═╡ 199b41d6-e732-48a0-83ee-dbe4fa090bc5
+# x y z intensity atlas id
 begin
 	regions = Dict()
 	for region in range(1,211)
@@ -179,7 +195,7 @@ begin
 	for mouse in range(1,168)
 		for region in range(1,211)
 			region_mask = regions[region]
-			mouse_atlas_act[mouse, region] = sum(X_tensor[mouse, :, :, :] .* region_mask[1:89, :, :])
+			mouse_atlas_act[mouse, region] = sum(dot(X_tensor[mouse, :, :, :], region_mask[1:89, :, :]))
 		end
 	end
 end
@@ -198,11 +214,46 @@ md"Z position: $(@bind z PlutoUI.Slider(1:dims[3]; show_value=true))"
 
 # ╔═╡ 3e28dce8-ab4f-413d-831a-bcf29ff95c41
 begin
-	f = Figure()
-	CairoMakie.heatmap(f[1,1], atlas_mask[:, :, z], colorrange = (1, 211), colormap=:bluesreds)
+	f = Figure(resolution=(1100, 600), fontsize=14)
+	CairoMakie.heatmap(f[1,1], atlas_mask[:, :, z], colorrange = (1, 211), colormap=:amp)
 	CairoMakie.heatmap(f[1,2], X_tensor[mouse, :, :, z], colorrange = (-4, 4), colormap=:bluesreds)
 	f
 end
+
+# ╔═╡ 0686424b-df70-4c13-851b-b4ce1d11b7cf
+md"Z position: $(@bind z2 PlutoUI.Slider(1:dims[3]; show_value=true))"
+
+# ╔═╡ c95ee0c4-6153-4562-bb1f-a96951ac7ff8
+begin
+	fig = Figure(resolution=(600, 600))
+	ax = Axis(fig[1, 1])
+	hm = heatmap!(fig[1,1], atlas_mask[:, :, z2], colorrange = (1, 211), colormap=:amp)
+	cb = Colorbar(fig[1, 2], hm)
+
+	fig
+end
+
+# ╔═╡ 38479367-f60a-48e0-825b-1ad20e838ab2
+
+
+# ╔═╡ 19155bc4-f324-4df8-8fe6-5c3c34e78eeb
+md"""
+## Load RAW CFOS NEW
+"""
+
+# ╔═╡ cb85f521-cd04-4bb9-a6ff-85503190d254
+begin
+	FOS_DATA_n = joinpath(DATAPATH, "cfos_data_update.bson")
+	cfos_data_n = BSON.load(FOS_DATA)
+	fos_raw_n = cfos_data[:X]
+	dims_N = cfos_data[:dims]
+end
+
+# ╔═╡ c8df2359-fd6d-46e9-8173-7f4eacca21e6
+fos_raw_n
+
+# ╔═╡ 378b0176-2073-4f31-be1e-4f7be87727fb
+cfos_data_n
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -462,9 +513,9 @@ version = "0.25.65"
 
 [[deps.DocStringExtensions]]
 deps = ["LibGit2"]
-git-tree-sha1 = "c5544d8abb854e306b7b2f799ab31cdba527ccae"
+git-tree-sha1 = "b19534d1895d702889b219c382a6e18010797f0b"
 uuid = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
-version = "0.9.0"
+version = "0.8.6"
 
 [[deps.Downloads]]
 deps = ["ArgTools", "LibCURL", "NetworkOptions"]
@@ -1558,6 +1609,7 @@ version = "3.5.0+0"
 # ╠═6cf30fdb-7bae-471b-88e9-b1d991233065
 # ╠═6c7109d5-3dd1-4197-a555-3f08d6b9987e
 # ╠═0ba9b019-cdea-4fd1-a539-7e75aefa387e
+# ╠═1ad97af8-a41e-426e-86c5-290c2d2ab235
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19
 # ╠═1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
@@ -1575,7 +1627,11 @@ version = "3.5.0+0"
 # ╠═525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
 # ╠═9a8f9451-fd00-4d84-a30c-70120906e9d0
 # ╠═e10bc963-023d-4340-b892-4e44a07e2b33
+# ╠═3248bab0-06a3-41c5-9d66-77ea6d25f313
+# ╠═e3e9d9bc-3c3d-4f30-84cb-94d7442bf626
+# ╠═d543e7d1-26d8-4d1f-a8fa-7f0d86a8dafd
 # ╠═d488a287-9e2e-4403-8df9-89a5e7c4a850
+# ╠═364a174a-a3a4-4116-bc33-052add2d3502
 # ╠═40f98034-db1b-4efa-b04a-89a7eda9f7c3
 # ╠═93c71daf-bbfb-45bd-9ba3-924356bc7384
 # ╠═512a2e3a-491a-4aa7-a1d6-01c6d63ab2cc
@@ -1591,5 +1647,12 @@ version = "3.5.0+0"
 # ╠═17f0d678-64c8-408c-a6fa-485959b6fcb5
 # ╠═fa68fb31-820c-4cb1-bdc8-9a872f9bdf86
 # ╠═3e28dce8-ab4f-413d-831a-bcf29ff95c41
+# ╠═0686424b-df70-4c13-851b-b4ce1d11b7cf
+# ╠═c95ee0c4-6153-4562-bb1f-a96951ac7ff8
+# ╠═38479367-f60a-48e0-825b-1ad20e838ab2
+# ╠═19155bc4-f324-4df8-8fe6-5c3c34e78eeb
+# ╠═cb85f521-cd04-4bb9-a6ff-85503190d254
+# ╠═c8df2359-fd6d-46e9-8173-7f4eacca21e6
+# ╠═378b0176-2073-4f31-be1e-4f7be87727fb
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

@@ -6,11 +6,12 @@ using Revise
 using SerotoninNetworks
 
 DATAPATH = joinpath(@__DIR__, "../../data/")
-FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
+ 
 FOS_FACTOR_RESULTS = joinpath(DATAPATH, "cfos_factorization_results.bson")
 
 fos_factor_results_path(id) = joinpath(DATAPATH, "cfos_factor_results_$(id).bson")
 
+FOS_DATA = joinpath(DATAPATH, "fos_data_update.bson")
 
 # Load mouse data
 ids = get_all_ids()
@@ -19,6 +20,7 @@ m = length(mice)
 
 
 # Make matrix
+# here is where infromation is getting loss perhaps.
 fos = reduce(vcat, [reshape(m.cfos, 1, :) for m in mice])
 fos_dims = size(mice[1].cfos)
 drugs = [m.drug for m in mice]

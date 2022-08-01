@@ -8,7 +8,7 @@ PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
 PATH_IDS = joinpath(DIR_DATA, "final_ids.csv")
 
 # Fos
-PATH_CFOS = joinpath(DIR_DATA, "cfos")
+PATH_CFOS = joinpath(DIR_DATA, "FOS_CSV")
 PATH_ATLAS = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
 
 # Behavior

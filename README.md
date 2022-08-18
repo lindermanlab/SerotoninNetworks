@@ -7,6 +7,7 @@
 ## Repository Organization
 
 - `src/` contains source code shared across multiple files.
+    -contains a file named `files.jl` which has a command `load_cfos` which creates a dictionary `R` which contains the average fos activations by region
 - `data/` contains raw data and results.
     - The data directory can either be a true directory inside `SerotoninNetworks/`, or a symbolic link to a directory elsewhere on your machine (this is useful, for example, when you want to exclude files from iCloud).
 - `figures/` contains images from experiments.

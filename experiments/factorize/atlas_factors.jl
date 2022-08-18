@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.19.4
+# v0.19.8
 
 using Markdown
 using InteractiveUtils
@@ -68,8 +68,8 @@ md"""
 ### Load Atlas Alan Brain Regions
 """
 
-# ╔═╡ 1ad97af8-a41e-426e-86c5-290c2d2ab235
-
+# ╔═╡ c51519e9-ac85-4fea-929e-c027298adf5d
+pleasework = load_atlas()
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
 _atlas = load(ATLAS_PATH).data[1:4:end, 1:4:end, 1:4:end]
@@ -298,7 +298,7 @@ TiffImages = "~0.6.0"
 PLUTO_MANIFEST_TOML_CONTENTS = """
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.7.2"
+julia_version = "1.7.3"
 manifest_format = "2.0"
 
 [[deps.AbstractFFTs]]
@@ -530,7 +530,7 @@ uuid = "ffbed154-4ef7-542d-bbb7-c09d3a79fcae"
 version = "0.8.6"
 
 [[deps.Downloads]]
-deps = ["ArgTools", "LibCURL", "NetworkOptions"]
+deps = ["ArgTools", "FileWatching", "LibCURL", "NetworkOptions"]
 uuid = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
 
 [[deps.DrWatson]]
@@ -586,6 +586,9 @@ deps = ["Pkg", "Requires", "UUIDs"]
 git-tree-sha1 = "9267e5f50b0e12fdfd5a2455534345c4cf2c7f7a"
 uuid = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 version = "1.14.0"
+
+[[deps.FileWatching]]
+uuid = "7b1f6079-737a-58dc-b8bc-7a2ca5c1b5ee"
 
 [[deps.FillArrays]]
 deps = ["LinearAlgebra", "Random", "SparseArrays", "Statistics"]
@@ -1628,12 +1631,10 @@ version = "3.5.0+0"
 # ╠═a736272f-4802-408e-b99b-046ae10cdeed
 # ╠═63737ad6-b700-4cae-b787-0e7c1439181c
 # ╠═e3b5b96d-adf1-47f5-8abd-c3746be1d569
-# ╠═67307a10-8869-46b4-baf7-ff5c6b92eb2e
-# ╠═06ff0b5d-cfee-4d4f-b042-18bc542aaa90
 # ╠═6cf30fdb-7bae-471b-88e9-b1d991233065
 # ╠═6c7109d5-3dd1-4197-a555-3f08d6b9987e
 # ╠═0ba9b019-cdea-4fd1-a539-7e75aefa387e
-# ╠═1ad97af8-a41e-426e-86c5-290c2d2ab235
+# ╠═c51519e9-ac85-4fea-929e-c027298adf5d
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19
 # ╠═1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d

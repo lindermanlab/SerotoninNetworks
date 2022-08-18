@@ -13,9 +13,12 @@ fos_factor_results_path(id) = joinpath(DATAPATH, "cfos_factor_results_$(id).bson
 
 FOS_DATA = joinpath(DATAPATH, "fos_data_update.bson")
 
+R_pth = joinpath(DATAPATH, "fos_regions.bson")
+
 # Load mouse data
-ids = get_all_ids()
-mice = make_mice(ids)
+# ids = get_all_ids()
+ids = [1,2,4,5,6]
+mice, R = make_mice(ids)
 m = length(mice)
 
 
@@ -27,5 +30,6 @@ drugs = [m.drug for m in mice]
 ids = [m.id for m in mice]
 
 
+bson(R_pth, R=R)
 # Save
 bson(FOS_DATA, X=fos, drugs=drugs, dims=fos_dims, ids=ids)

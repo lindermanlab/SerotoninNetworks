@@ -97,7 +97,7 @@ md"""
 drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
 
 # ╔═╡ 85c119f9-6031-4307-a97f-7a423d92fa82
-labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :cfos_factors, :atlas_cfos_regions]
+labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behavior , :cfos_factors, :atlas_cfos_regions]
 
 # ╔═╡ e2c18683-f925-463b-94b8-89dc51afb4b2
 labels[2]
@@ -106,7 +106,7 @@ labels[2]
 num_datasets = length(labels)
 
 # ╔═╡ 3d3a0d65-b254-449a-9f66-da66e42157bc
-short_labels = ["p", "v", "m", "mv", "ve", "me", "mve", "cfos", "atlas"]
+short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "cfos", "atlas"]
 
 # ╔═╡ fa9aa0a3-0ce4-4aff-bc5c-c7e0068b1426
 md"""
@@ -188,6 +188,9 @@ md"""
 # ╔═╡ 8ff3f4dd-7e07-4d9c-8a0e-09e8c6e5a8a3
 # joint_brain_sparse_factors = BSON.load("../../data/cfos_factor_results_joint_brain_sparse.bson")[:θ][1];
 
+# ╔═╡ e208e9f6-2ffe-4620-b443-1224126dbad4
+behavior_factors = BSON.load("../../data/best_factor_results_2/cfos_factor_results_best_low_k_2.bson")[:θ][1];
+
 # ╔═╡ 50fde87c-147c-4947-8419-748ff3d9ef5f
 cfos_factors = BSON.load("../../data/best_cfos_factors/cfos_factor_results_best_low_k.bson")[:θ][1];
 
@@ -209,7 +212,7 @@ cfos_regions = BSON.load("../../data/atlas_factors.bson")[:data]
 features = Dict(
 	:cfos_factors => cfos_factors,
 	:atlas_cfos_regions => cfos_regions,
-	# :cfos_raw => fos_raw,
+	:behavior => behavior_factors,
 	:position => make_data_matrix(m -> normalized_bincount(m.position, NUM_POS)),
 	:velocity => make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL)),
 	:velocity_epoch => make_data_matrix(m -> get_behavior_distribution(m, NUM_EPOCH, keys=["velocity"])),
@@ -300,20 +303,20 @@ let
 	ax.yticks = 0:0.25:1.0
 	ax.xtickformat = xs -> uppercase.(short_labels)  #string.(labels)
 
-	save("../../data/prediction/fig_accuracy.pdf", fig)
+	save("../../data/prediction/fig_accuracy.png", fig)
 	fig
 end
 
 # ╔═╡ 4b5a1953-e054-4859-aebd-6f111133ecb2
 function make_confusion_plot()
-	fig = Figure(resolution=(750, 250), fontsize=10)
+	fig = Figure(resolution=(600, 250), fontsize=10)
 	
-	axes = [Axis(fig[i, j], xticklabelrotation=π/2) for j in 1:3, i in 1:1]
+	axes = [Axis(fig[i, j], xticklabelrotation=π/2) for j in 1:2, i in 1:1]
 
 	hm = nothing
-	for i in 1:3
-		k = [:moseq_velocity_epoch, :cfos_factors, :atlas_cfos_regions][i]
-		title = ["Moseq velocity epoch", "Cfos", "Atlas Regions"][i]
+	for i in 1:2
+		k = [:cfos_factors, :atlas_cfos_regions][i]
+		title = ["Cfos", "Atlas Regions"][i]
 		
 		ax = axes[i]
 
@@ -333,9 +336,9 @@ function make_confusion_plot()
 	rowsize!(fig.layout, 1, Aspect(1, 1.0))
 	#rowsize!(fig.layout, 2, Aspect(1, 1.0))
 
-	Colorbar(fig[1, 4], hm)
+	Colorbar(fig[1, 3], hm)
 
-	save("../../data/prediction/fig_confusion.pdf", fig)
+	save("../../data/prediction/fig_confusion.png", fig)
 	return fig
 end
 
@@ -543,6 +546,7 @@ md"""
 # ╠═073e7c09-2541-4208-bf08-79dca6e24edb
 # ╠═4e7d8bff-3115-4e66-9244-89f1d57fff09
 # ╠═8ff3f4dd-7e07-4d9c-8a0e-09e8c6e5a8a3
+# ╠═e208e9f6-2ffe-4620-b443-1224126dbad4
 # ╠═50fde87c-147c-4947-8419-748ff3d9ef5f
 # ╠═493c4220-b1a1-4297-bed5-762d43089f18
 # ╠═4cc0cc0d-bc7d-4900-b914-c6b4891d8e71

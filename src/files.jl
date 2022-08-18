@@ -8,7 +8,7 @@ PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
 PATH_IDS = joinpath(DIR_DATA, "final_ids.csv")
 
 # Fos
-PATH_CFOS = joinpath(DIR_DATA, "FOS_CSV")
+PATH_CFOS = joinpath(DIR_DATA, "FOS_CSV_short")
 PATH_ATLAS = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
 
 # Behavior
@@ -128,7 +128,7 @@ function load_cfos(mice=:all; verbose=false)
         C[m] = df
         R[m] = combine(gdf, :i => sum) # take the sum of the i column for all r of the same
     end 
-
+    print(C)
     return C, R
 end
 

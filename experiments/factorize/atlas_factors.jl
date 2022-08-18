@@ -14,6 +14,9 @@ macro bind(def, element)
     end
 end
 
+# ╔═╡ 06ff0b5d-cfee-4d4f-b042-18bc542aaa90
+using DrWatson
+
 # ╔═╡ b785ab66-016f-4db5-820d-a5470e07ea88
 using LinearAlgebra
 
@@ -38,6 +41,9 @@ using FileIO
 # ╔═╡ e3b5b96d-adf1-47f5-8abd-c3746be1d569
 using ScikitLearn
 
+# ╔═╡ 67307a10-8869-46b4-baf7-ff5c6b92eb2e
+using DataFrames
+
 # ╔═╡ 3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 using Random
 
@@ -49,12 +55,6 @@ using HDF5
 
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
 import StatsBase
-
-# ╔═╡ 67307a10-8869-46b4-baf7-ff5c6b92eb2e
-
-
-# ╔═╡ 06ff0b5d-cfee-4d4f-b042-18bc542aaa90
-
 
 # ╔═╡ 6cf30fdb-7bae-471b-88e9-b1d991233065
 DATAPATH = joinpath(@__DIR__, "../../data/")
@@ -72,13 +72,13 @@ md"""
 
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
-_atlas = load(ATLAS_PATH).data[1:20:end, 1:20:end, 1:20:end]
+_atlas = load(ATLAS_PATH).data[1:4:end, 1:4:end, 1:4:end]
 
 # ╔═╡ 7cbc9d20-db40-4430-8629-d9518034cf19
 brain_regions = unique(_atlas)
 
 # ╔═╡ 1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
-length(brain_regions)
+NUM_REGIONS = length(brain_regions)
 
 # ╔═╡ cb7f1a4b-8065-4b28-b443-ea36b7f825b6
 brain_map = Dict(k => i for (i, k) in enumerate(brain_regions))
@@ -89,45 +89,48 @@ atlas = [brain_map[z] for z in _atlas];
 # ╔═╡ b9ef8122-4336-44b5-88df-32703a949a75
 atlas
 
+# ╔═╡ 63e97dac-4c0b-4fd1-9ddc-613a037ab56d
+unique(atlas)
+
 # ╔═╡ 98ff25bc-d799-4092-a7f5-caf281241f76
 size(atlas)
 
 # ╔═╡ e7a154ca-af3a-47d8-a23b-e6c373ecd874
-atlas_mask = zeros((90,95,80))
+# atlas_mask = zeros((90,95,80))
 
 # ╔═╡ ab7b4909-f5d1-4522-a24c-9395e2114654
-fives = zeros((5,5,5))
+# fives = zeros((5,5,5))
 
 # ╔═╡ fe53bea2-bcb1-4a35-a696-41d20430096d
-begin
-	for i in range(1, 18)
-		for j in range(1, 19)
-			for k in range(1,16)
-				id = atlas[i,j,k]
-				filler = fill(id, (5,5,5))
-				atlas_mask[(1+(i-1)*5): i*5, (1+(j-1)*5): j*5, (1+(k-1)*5): k*5] = filler
+# begin
+# 	for i in range(1, 18)
+# 		for j in range(1, 19)
+# 			for k in range(1,16)
+# 				id = atlas[i,j,k]
+# 				filler = fill(id, (5,5,5))
+# 				atlas_mask[(1+(i-1)*5): i*5, (1+(j-1)*5): j*5, (1+(k-1)*5): k*5] = filler
 	
-			end
-		end
-	end
-end
+# 			end
+# 		end
+# 	end
+# end
 
 
 
 # ╔═╡ 52f53d89-da8f-4d2d-9165-865f982a2e09
-mean(atlas_mask)
+# mean(atlas_mask)
 
 # ╔═╡ 4132a825-63e1-4d7f-b78d-16a729419a1b
-maximum(atlas_mask)
+# maximum(atlas_mask)
 
 # ╔═╡ 5850b48d-e2a9-4dce-8281-fe6930b64081
-minimum(atlas_mask)
+# minimum(atlas_mask)
 
 # ╔═╡ 14f68a16-46cc-4254-a904-01553bde70b1
-atlas_mask
+# atlas_mask
 
 # ╔═╡ 525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
-size(atlas_mask)
+# size(atlas_mask)
 
 # ╔═╡ 9a8f9451-fd00-4d84-a30c-70120906e9d0
 md"""
@@ -184,18 +187,18 @@ md"""
 # end
 
 # ╔═╡ 199b41d6-e732-48a0-83ee-dbe4fa090bc5
-# x y z intensity atlas id
+# x y z intensity atlas in
 begin
 	regions = Dict()
-	for region in range(1,211)
-		regions[region] = (atlas_mask .== region)
+	for region in range(1,NUM_REGIONS)
+		regions[region] = (atlas .== region)
 	end
 	
-	mouse_atlas_act = zeros(168, 211)
+	mouse_atlas_act = zeros(168, NUM_REGIONS)
 	for mouse in range(1,168)
-		for region in range(1,211)
+		for region in range(1, NUM_REGIONS)
 			region_mask = regions[region]
-			mouse_atlas_act[mouse, region] = sum(dot(X_tensor[mouse, :, :, :], region_mask[1:89, :, :]))
+			mouse_atlas_act[mouse, region] = sum(dot(X_tensor[mouse, :, :, :], region_mask))
 		end
 	end
 end
@@ -204,7 +207,7 @@ end
 mouse_atlas_act
 
 # ╔═╡ 0812449c-d2c7-4dfe-80c2-0df8cd92be52
-bson(joinpath(DATAPATH, "atlas_factors.bson"), Dict(:data=>mouse_atlas_act))
+bson(joinpath(DATAPATH, "atlas_factors_89x95x80.bson"), Dict(:data=>mouse_atlas_act))
 
 # ╔═╡ 17f0d678-64c8-408c-a6fa-485959b6fcb5
 md"mouse: $(@bind mouse PlutoUI.Slider(1:168; show_value=true))"
@@ -241,13 +244,18 @@ md"""
 ## Load RAW CFOS NEW
 """
 
+# ╔═╡ ef01437a-74be-4109-ab10-9957eb8eb07b
+regions_R = joinpath(DATAPATH, "fos_regions.bson")
+
+# ╔═╡ b74e7bcc-12da-40b4-9b1d-0afe9599ad46
+cfos_data_n = BSON.load(regions_R)
+
 # ╔═╡ cb85f521-cd04-4bb9-a6ff-85503190d254
-begin
-	FOS_DATA_n = joinpath(DATAPATH, "cfos_data_update.bson")
-	cfos_data_n = BSON.load(FOS_DATA)
-	fos_raw_n = cfos_data[:X]
-	dims_N = cfos_data[:dims]
-end
+# begin
+# 	FOS_DATA_n = joinpath(DATAPATH, "fos_regions.bson")
+# 	cfos_data_n = BSON.load(FOS_DATA_n)
+# 	cfos_data_n[:R]
+# end
 
 # ╔═╡ c8df2359-fd6d-46e9-8173-7f4eacca21e6
 fos_raw_n
@@ -260,6 +268,8 @@ PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
 BSON = "fbb218c0-5317-5bc6-957e-2ee96dd4b1f0"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
+DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+DrWatson = "634d3b9d-ee7a-5ddf-bec9-22491ea816e1"
 FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
 LinearAlgebra = "37e2e46d-f89d-539d-b4ee-838fcccc9c8e"
@@ -273,6 +283,8 @@ TiffImages = "731e570b-9d59-4bfa-96dc-6df516fadf69"
 [compat]
 BSON = "~0.3.5"
 CairoMakie = "~0.8.12"
+DataFrames = "~1.3.4"
+DrWatson = "~2.9.1"
 FileIO = "~1.14.0"
 HDF5 = "~0.16.10"
 NRRD = "~0.6.4"
@@ -520,6 +532,12 @@ version = "0.8.6"
 [[deps.Downloads]]
 deps = ["ArgTools", "LibCURL", "NetworkOptions"]
 uuid = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+
+[[deps.DrWatson]]
+deps = ["Dates", "FileIO", "JLD2", "LibGit2", "MacroTools", "Pkg", "Random", "Requires", "Scratch", "UnPack"]
+git-tree-sha1 = "67e9001646db6e45006643bf37716ecd831d37d2"
+uuid = "634d3b9d-ee7a-5ddf-bec9-22491ea816e1"
+version = "2.9.1"
 
 [[deps.DualNumbers]]
 deps = ["Calculus", "NaNMath", "SpecialFunctions"]
@@ -797,6 +815,12 @@ version = "1.4.0"
 git-tree-sha1 = "a3f24677c21f5bbe9d2a714f95dcd58337fb2856"
 uuid = "82899510-4779-5014-852e-03e436cf321d"
 version = "1.0.0"
+
+[[deps.JLD2]]
+deps = ["FileIO", "MacroTools", "Mmap", "OrderedCollections", "Pkg", "Printf", "Reexport", "TranscodingStreams", "UUIDs"]
+git-tree-sha1 = "81b9477b49402b47fbe7f7ae0b252077f53e4a08"
+uuid = "033835bb-8acc-5ee8-8aae-3f567f8a3819"
+version = "0.4.22"
 
 [[deps.JLLWrappers]]
 deps = ["Preferences"]
@@ -1616,6 +1640,7 @@ version = "3.5.0+0"
 # ╠═cb7f1a4b-8065-4b28-b443-ea36b7f825b6
 # ╠═0187fb1c-bdda-43f1-bfcd-c2ce8b284608
 # ╠═b9ef8122-4336-44b5-88df-32703a949a75
+# ╠═63e97dac-4c0b-4fd1-9ddc-613a037ab56d
 # ╠═98ff25bc-d799-4092-a7f5-caf281241f76
 # ╠═e7a154ca-af3a-47d8-a23b-e6c373ecd874
 # ╠═ab7b4909-f5d1-4522-a24c-9395e2114654
@@ -1651,6 +1676,8 @@ version = "3.5.0+0"
 # ╠═c95ee0c4-6153-4562-bb1f-a96951ac7ff8
 # ╠═38479367-f60a-48e0-825b-1ad20e838ab2
 # ╠═19155bc4-f324-4df8-8fe6-5c3c34e78eeb
+# ╠═ef01437a-74be-4109-ab10-9957eb8eb07b
+# ╠═b74e7bcc-12da-40b4-9b1d-0afe9599ad46
 # ╠═cb85f521-cd04-4bb9-a6ff-85503190d254
 # ╠═c8df2359-fd6d-46e9-8173-7f4eacca21e6
 # ╠═378b0176-2073-4f31-be1e-4f7be87727fb

@@ -58,6 +58,11 @@ md"""
 # Allen Brain Regions
 
 In this notebook, we load both the cfos activation and the Allen brain regions at 89x95x80 resolution. We then compute the summed cfos activations at each of the 282 Allen brain regions. These activations can serve as inputs to drug classifications as a form of a baseline.
+
+## TODO
+* Change from hexadecimal into decimal
+* Use the correct Allen ids in our vectorization and code
+* read the csv corresponding to the region id by voxel in resolution 89x95x80 in the same way your voxel information is read to allow for use in factorization with spatial and Allen prior
 """
 
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed

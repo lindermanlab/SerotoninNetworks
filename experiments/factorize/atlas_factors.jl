@@ -41,9 +41,6 @@ using FileIO
 # ╔═╡ e3b5b96d-adf1-47f5-8abd-c3746be1d569
 using ScikitLearn
 
-# ╔═╡ 67307a10-8869-46b4-baf7-ff5c6b92eb2e
-using DataFrames
-
 # ╔═╡ 3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 using Random
 
@@ -52,6 +49,9 @@ using TiffImages
 
 # ╔═╡ 6ffbccdd-4764-4b45-b1f3-8ca288ea9a32
 using HDF5
+
+# ╔═╡ 67307a10-8869-46b4-baf7-ff5c6b92eb2e
+using DataFrames
 
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
 import StatsBase
@@ -139,7 +139,7 @@ md"""
 
 # ╔═╡ e10bc963-023d-4340-b892-4e44a07e2b33
 begin
-	FOS_DATA = joinpath(DATAPATH, "cfos_data_update.bson")
+	FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
 	cfos_data = BSON.load(FOS_DATA)
 	fos_raw = cfos_data[:X]
 	dims = cfos_data[:dims]
@@ -213,13 +213,13 @@ bson(joinpath(DATAPATH, "atlas_factors_89x95x80.bson"), Dict(:data=>mouse_atlas_
 md"mouse: $(@bind mouse PlutoUI.Slider(1:168; show_value=true))"
 
 # ╔═╡ fa68fb31-820c-4cb1-bdc8-9a872f9bdf86
-md"Z position: $(@bind z PlutoUI.Slider(1:dims[3]; show_value=true))"
+md"Y position: $(@bind y PlutoUI.Slider(1:dims[2]; show_value=true))"
 
 # ╔═╡ 3e28dce8-ab4f-413d-831a-bcf29ff95c41
 begin
 	f = Figure(resolution=(1100, 600), fontsize=14)
-	CairoMakie.heatmap(f[1,1], atlas_mask[:, :, z], colorrange = (1, 211), colormap=:amp)
-	CairoMakie.heatmap(f[1,2], X_tensor[mouse, :, :, z], colorrange = (-4, 4), colormap=:bluesreds)
+	CairoMakie.heatmap(f[1,1], atlas[:, y, :], colorrange = (1, NUM_REGIONS), colormap=:amp)
+	CairoMakie.heatmap(f[1,2], X_tensor[mouse, :, y, :], colorrange = (-4, 4), colormap=:bluesreds)
 	f
 end
 
@@ -230,14 +230,11 @@ md"Z position: $(@bind z2 PlutoUI.Slider(1:dims[3]; show_value=true))"
 begin
 	fig = Figure(resolution=(600, 600))
 	ax = Axis(fig[1, 1])
-	hm = heatmap!(fig[1,1], atlas_mask[:, :, z2], colorrange = (1, 211), colormap=:amp)
+	hm = heatmap!(fig[1,1], atlas[:, :, z2], colorrange = (1, NUM_REGIONS), colormap=:amp)
 	cb = Colorbar(fig[1, 2], hm)
 
 	fig
 end
-
-# ╔═╡ 38479367-f60a-48e0-825b-1ad20e838ab2
-
 
 # ╔═╡ 19155bc4-f324-4df8-8fe6-5c3c34e78eeb
 md"""
@@ -1633,7 +1630,7 @@ version = "3.5.0+0"
 # ╠═e3b5b96d-adf1-47f5-8abd-c3746be1d569
 # ╠═6cf30fdb-7bae-471b-88e9-b1d991233065
 # ╠═6c7109d5-3dd1-4197-a555-3f08d6b9987e
-# ╠═0ba9b019-cdea-4fd1-a539-7e75aefa387e
+# ╟─0ba9b019-cdea-4fd1-a539-7e75aefa387e
 # ╠═c51519e9-ac85-4fea-929e-c027298adf5d
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19
@@ -1670,17 +1667,18 @@ version = "3.5.0+0"
 # ╠═199b41d6-e732-48a0-83ee-dbe4fa090bc5
 # ╠═f567ce7f-9ab1-4059-9dfb-c675aeeff753
 # ╠═0812449c-d2c7-4dfe-80c2-0df8cd92be52
-# ╠═17f0d678-64c8-408c-a6fa-485959b6fcb5
-# ╠═fa68fb31-820c-4cb1-bdc8-9a872f9bdf86
+# ╟─17f0d678-64c8-408c-a6fa-485959b6fcb5
+# ╟─fa68fb31-820c-4cb1-bdc8-9a872f9bdf86
 # ╠═3e28dce8-ab4f-413d-831a-bcf29ff95c41
 # ╠═0686424b-df70-4c13-851b-b4ce1d11b7cf
 # ╠═c95ee0c4-6153-4562-bb1f-a96951ac7ff8
-# ╠═38479367-f60a-48e0-825b-1ad20e838ab2
 # ╠═19155bc4-f324-4df8-8fe6-5c3c34e78eeb
 # ╠═ef01437a-74be-4109-ab10-9957eb8eb07b
 # ╠═b74e7bcc-12da-40b4-9b1d-0afe9599ad46
 # ╠═cb85f521-cd04-4bb9-a6ff-85503190d254
 # ╠═c8df2359-fd6d-46e9-8173-7f4eacca21e6
 # ╠═378b0176-2073-4f31-be1e-4f7be87727fb
+# ╠═67307a10-8869-46b4-baf7-ff5c6b92eb2e
+# ╠═06ff0b5d-cfee-4d4f-b042-18bc542aaa90
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

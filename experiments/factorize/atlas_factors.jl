@@ -53,6 +53,13 @@ using HDF5
 # ╔═╡ 67307a10-8869-46b4-baf7-ff5c6b92eb2e
 using DataFrames
 
+# ╔═╡ 714862f7-2ef2-472f-84a8-5ec52815b294
+md"""
+# Allen Brain Regions
+
+In this notebook, we load both the cfos activation and the Allen brain regions at 89x95x80 resolution. We then compute the summed cfos activations at each of the 282 Allen brain regions. These activations can serve as inputs to drug classifications as a form of a baseline.
+"""
+
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
 import StatsBase
 
@@ -67,9 +74,6 @@ ATLAS_PATH = joinpath(DATAPATH, "25um_ABA_annotations.nrrd")
 md"""
 ### Load Atlas Alan Brain Regions
 """
-
-# ╔═╡ c51519e9-ac85-4fea-929e-c027298adf5d
-pleasework = load_atlas()
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
 _atlas = load(ATLAS_PATH).data[1:4:end, 1:4:end, 1:4:end]
@@ -162,7 +166,7 @@ fos_raw[1]
 
 # ╔═╡ 40f98034-db1b-4efa-b04a-89a7eda9f7c3
 md"""
-More data pre processing. Including batch normilization and log tranform.
+More data pre-processing. Including batch normalization and log tranform.
 """
 
 # ╔═╡ 93c71daf-bbfb-45bd-9ba3-924356bc7384
@@ -1619,6 +1623,7 @@ version = "3.5.0+0"
 """
 
 # ╔═╡ Cell order:
+# ╟─714862f7-2ef2-472f-84a8-5ec52815b294
 # ╠═b785ab66-016f-4db5-820d-a5470e07ea88
 # ╠═9634876d-e608-453c-806d-1fed7b901aa8
 # ╠═ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
@@ -1631,7 +1636,6 @@ version = "3.5.0+0"
 # ╠═6cf30fdb-7bae-471b-88e9-b1d991233065
 # ╠═6c7109d5-3dd1-4197-a555-3f08d6b9987e
 # ╟─0ba9b019-cdea-4fd1-a539-7e75aefa387e
-# ╠═c51519e9-ac85-4fea-929e-c027298adf5d
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19
 # ╠═1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
@@ -1648,21 +1652,21 @@ version = "3.5.0+0"
 # ╠═5850b48d-e2a9-4dce-8281-fe6930b64081
 # ╠═14f68a16-46cc-4254-a904-01553bde70b1
 # ╠═525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
-# ╠═9a8f9451-fd00-4d84-a30c-70120906e9d0
+# ╟─9a8f9451-fd00-4d84-a30c-70120906e9d0
 # ╠═e10bc963-023d-4340-b892-4e44a07e2b33
 # ╠═3248bab0-06a3-41c5-9d66-77ea6d25f313
 # ╠═e3e9d9bc-3c3d-4f30-84cb-94d7442bf626
 # ╠═d543e7d1-26d8-4d1f-a8fa-7f0d86a8dafd
 # ╠═d488a287-9e2e-4403-8df9-89a5e7c4a850
 # ╠═364a174a-a3a4-4116-bc33-052add2d3502
-# ╠═40f98034-db1b-4efa-b04a-89a7eda9f7c3
+# ╟─40f98034-db1b-4efa-b04a-89a7eda9f7c3
 # ╠═93c71daf-bbfb-45bd-9ba3-924356bc7384
 # ╠═512a2e3a-491a-4aa7-a1d6-01c6d63ab2cc
 # ╠═cc016cf3-40da-4a39-9c2a-2219ec4a5bbd
 # ╠═3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 # ╠═00ae330d-d572-4af3-942f-935a012ad2c1
 # ╠═6ffbccdd-4764-4b45-b1f3-8ca288ea9a32
-# ╠═94ce409c-89b1-4260-936e-8e29cc1cdcea
+# ╟─94ce409c-89b1-4260-936e-8e29cc1cdcea
 # ╠═daee5969-2162-4d14-a12d-ae4541d212e6
 # ╠═199b41d6-e732-48a0-83ee-dbe4fa090bc5
 # ╠═f567ce7f-9ab1-4059-9dfb-c675aeeff753
@@ -1672,7 +1676,7 @@ version = "3.5.0+0"
 # ╠═3e28dce8-ab4f-413d-831a-bcf29ff95c41
 # ╠═0686424b-df70-4c13-851b-b4ce1d11b7cf
 # ╠═c95ee0c4-6153-4562-bb1f-a96951ac7ff8
-# ╠═19155bc4-f324-4df8-8fe6-5c3c34e78eeb
+# ╟─19155bc4-f324-4df8-8fe6-5c3c34e78eeb
 # ╠═ef01437a-74be-4109-ab10-9957eb8eb07b
 # ╠═b74e7bcc-12da-40b4-9b1d-0afe9599ad46
 # ╠═cb85f521-cd04-4bb9-a6ff-85503190d254

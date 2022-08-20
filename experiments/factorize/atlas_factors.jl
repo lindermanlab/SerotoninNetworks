@@ -63,6 +63,7 @@ In this notebook, we load both the cfos activation and the Allen brain regions a
 * Change from hexadecimal into decimal
 * Use the correct Allen ids in our vectorization and code
 * read the csv corresponding to the region id by voxel in resolution 89x95x80 in the same way your voxel information is read to allow for use in factorization with spatial and Allen prior
+* Are the images upside down?
 """
 
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
@@ -226,22 +227,26 @@ md"Y position: $(@bind y PlutoUI.Slider(1:dims[2]; show_value=true))"
 
 # ╔═╡ 3e28dce8-ab4f-413d-831a-bcf29ff95c41
 begin
-	f = Figure(resolution=(1100, 600), fontsize=14)
-	CairoMakie.heatmap(f[1,1], atlas[:, y, :], colorrange = (1, NUM_REGIONS), colormap=:amp)
-	CairoMakie.heatmap(f[1,2], X_tensor[mouse, :, y, :], colorrange = (-4, 4), colormap=:bluesreds)
+	f = Figure(resolution=(1100, 600))
+	ax1 = Axis(f[1,1], title="Coronal section:Allen regions")
+	hm1 = heatmap!(f[1,1], atlas[:, y, :], colorrange = (1, NUM_REGIONS), colormap=:amp)
+	ax1.yreversed=true
+	ax2 = Axis(f[1,2], title="Coronal section:Log(cfos)")
+	hm2=heatmap!(f[1,2], X_tensor[mouse, :, y, :], colorrange = (-4, 4), colormap=:bluesreds)
+	ax2.yreversed=true
 	f
 end
 
 # ╔═╡ 0686424b-df70-4c13-851b-b4ce1d11b7cf
-md"Z position: $(@bind z2 PlutoUI.Slider(1:dims[3]; show_value=true))"
+md"Y position: $(@bind y2 PlutoUI.Slider(1:dims[2]; show_value=true))"
 
 # ╔═╡ c95ee0c4-6153-4562-bb1f-a96951ac7ff8
 begin
 	fig = Figure(resolution=(600, 600))
-	ax = Axis(fig[1, 1])
-	hm = heatmap!(fig[1,1], atlas[:, :, z2], colorrange = (1, NUM_REGIONS), colormap=:amp)
+	ax = Axis(fig[1, 1], title="Allen regions in Coronal section")
+	hm = heatmap!(fig[1,1], atlas[:, y2, :], colorrange = (1, NUM_REGIONS), colormap=:amp)
 	cb = Colorbar(fig[1, 2], hm)
-
+	ax.yreversed=true
 	fig
 end
 
@@ -1678,9 +1683,9 @@ version = "3.5.0+0"
 # ╠═0812449c-d2c7-4dfe-80c2-0df8cd92be52
 # ╟─17f0d678-64c8-408c-a6fa-485959b6fcb5
 # ╟─fa68fb31-820c-4cb1-bdc8-9a872f9bdf86
-# ╠═3e28dce8-ab4f-413d-831a-bcf29ff95c41
-# ╠═0686424b-df70-4c13-851b-b4ce1d11b7cf
-# ╠═c95ee0c4-6153-4562-bb1f-a96951ac7ff8
+# ╟─3e28dce8-ab4f-413d-831a-bcf29ff95c41
+# ╟─0686424b-df70-4c13-851b-b4ce1d11b7cf
+# ╟─c95ee0c4-6153-4562-bb1f-a96951ac7ff8
 # ╟─19155bc4-f324-4df8-8fe6-5c3c34e78eeb
 # ╠═ef01437a-74be-4109-ab10-9957eb8eb07b
 # ╠═b74e7bcc-12da-40b4-9b1d-0afe9599ad46

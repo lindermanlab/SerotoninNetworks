@@ -63,7 +63,6 @@ In this notebook, we load both the cfos activation and the Allen brain regions a
 * Change from hexadecimal into decimal
 * Use the correct Allen ids in our vectorization and code
 * read the csv corresponding to the region id by voxel in resolution 89x95x80 in the same way your voxel information is read to allow for use in factorization with spatial and Allen prior
-* Are the images upside down?
 """
 
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
@@ -75,6 +74,10 @@ DATAPATH = joinpath(@__DIR__, "../../data/")
 # ╔═╡ 6c7109d5-3dd1-4197-a555-3f08d6b9987e
 ATLAS_PATH = joinpath(DATAPATH, "25um_ABA_annotations.nrrd")
 
+# ╔═╡ 624e9433-1f6e-4158-a43c-3fe957c35aff
+# the original dimensions are 354x378x320
+# but we will downsample by a factor of 4 in each dimension
+DOWN = 4
 
 # ╔═╡ 0ba9b019-cdea-4fd1-a539-7e75aefa387e
 md"""
@@ -82,7 +85,10 @@ md"""
 """
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
-_atlas = load(ATLAS_PATH).data[1:4:end, 1:4:end, 1:4:end]
+begin
+	_atlas = load(ATLAS_PATH).data[1:DOWN:end, 1:DOWN:end, 1:DOWN:end]
+	_atlas = Int.(_atlas)
+end
 
 # ╔═╡ 7cbc9d20-db40-4430-8629-d9518034cf19
 brain_regions = unique(_atlas)
@@ -1645,6 +1651,7 @@ version = "3.5.0+0"
 # ╠═e3b5b96d-adf1-47f5-8abd-c3746be1d569
 # ╠═6cf30fdb-7bae-471b-88e9-b1d991233065
 # ╠═6c7109d5-3dd1-4197-a555-3f08d6b9987e
+# ╠═624e9433-1f6e-4158-a43c-3fe957c35aff
 # ╟─0ba9b019-cdea-4fd1-a539-7e75aefa387e
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19

@@ -25,8 +25,8 @@ loss(F::AbstractFactorization, params) = loss(F, params, residual(F, params))
 residual(F::AbstractFactorization, params) = predict(F, params) - F.data
 
 function residual!(F::AbstractFactorization, R, params)
-    predict!(F, R, params)
-    @. R -= F.data
+    predict!(F, R, params) #replaces R with the product of the parameters
+    @. R -= F.data #@. makes everything elementwise
     return R
 end
 
@@ -269,11 +269,7 @@ end
 """
     MatrixFactorization(data, k, loss=SquareLoss(1.0))
 
-<<<<<<< HEAD
-Fit a five tensor factorization `W1 ⊗ W2 ⊗ ... ⊗ W5 ≈ data`.
-=======
 Fit a factorization `W1 ⊗ W2 ⊗ ... ⊗ Wr ≈ data`.
->>>>>>> main
 """
 mutable struct TensorFactorization <: AbstractFactorization
     data::Array

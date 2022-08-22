@@ -7,9 +7,16 @@
 ## Repository Organization
 
 - `src/` contains source code shared across multiple files.
-    -contains a file named `files.jl` which has a command `load_cfos` which creates a dictionary `R` which contains the average fos activations by region
+    - `atoms.jl` contains the different losses we use for the factorizations
+    - `factorization.jl` contains the rest of the backbone code for the factorization (that is used in `experiments/factorize.jl`), including the PGD code enforcing constraints
+    - `files.jl` has a command `load_cfos` which creates a dictionary `R` which contains the average fos activations by region
 - `data/` contains raw data and results.
     - The data directory can either be a true directory inside `SerotoninNetworks/`, or a symbolic link to a directory elsewhere on your machine (this is useful, for example, when you want to exclude files from iCloud).
+- `experiments/` is the main directory containing the code we are running to finish this project
+    - `factorize` contains scripts related to the tensor factorization
+        - `factorize.jl` is a script that does the matrix factorization: type `julia factorize.jl CONFIG_MY_CONFIG` to run
+    - `preprocess` contains lots of data-processing scripts
+        -`preprocess_fos.jl` is the final script that takes data and turns it into the form we are using (e.g. `cfos_data.bson`)
 - `figures/` contains images from experiments.
 - `dev/`
 - `scripts/` contains preprocessing scripts that need to be run before running analyses.

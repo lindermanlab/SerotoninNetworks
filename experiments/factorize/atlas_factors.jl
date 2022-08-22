@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.19.8
+# v0.19.4
 
 using Markdown
 using InteractiveUtils
@@ -41,6 +41,9 @@ using FileIO
 # ╔═╡ e3b5b96d-adf1-47f5-8abd-c3746be1d569
 using ScikitLearn
 
+# ╔═╡ 444da615-0dfd-4bca-b067-6aeddcedf3b0
+using DelimitedFiles
+
 # ╔═╡ 3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 using Random
 
@@ -59,10 +62,12 @@ md"""
 
 In this notebook, we load both the cfos activation and the Allen brain regions at 89x95x80 resolution. We then compute the summed cfos activations at each of the 282 Allen brain regions. These activations can serve as inputs to drug classifications as a form of a baseline.
 
+## Files needed for this nb
+* 25um_ABA_annotations.nrrd: contains Allen region ids for voxels at resolution 354x378x320, and can be downsampled as needed. In Julia is imported in hex.
+* cfos_data.bson: contains cfos intensities as decided for the 89x95x80 voxelization
+
 ## TODO
-* Change from hexadecimal into decimal
-* Use the correct Allen ids in our vectorization and code
-* read the csv corresponding to the region id by voxel in resolution 89x95x80 in the same way your voxel information is read to allow for use in factorization with spatial and Allen prior
+* what is the right aspect ratio for viewing these coronal sections?
 """
 
 # ╔═╡ ece9ac51-2120-49ae-8cf8-3aa08c6ef4ed
@@ -75,7 +80,7 @@ DATAPATH = joinpath(@__DIR__, "../../data/")
 ATLAS_PATH = joinpath(DATAPATH, "25um_ABA_annotations.nrrd")
 
 # ╔═╡ 624e9433-1f6e-4158-a43c-3fe957c35aff
-# the original dimensions are 354x378x320
+# the original voxelization has dimensions 354x378x320
 # but we will downsample by a factor of 4 in each dimension
 DOWN = 4
 
@@ -90,6 +95,17 @@ begin
 	_atlas = Int.(_atlas)
 end
 
+# ╔═╡ bd0ffca8-4166-4d13-b86f-e8a36f5f8ddf
+#exporting region_ids_for_voxels as .bson
+bson(joinpath(DATAPATH, "atlas_89x95x80.bson"), atlas=_atlas)
+
+# ╔═╡ b08ab67a-3872-47ac-b94e-8332e545fa62
+#flattening the atlas to write to a csv
+region_ids_for_voxels = reshape(_atlas, 1,:)
+
+# ╔═╡ b5d065c0-f0d7-4e1c-9f96-2e25293da419
+writedlm(joinpath(DATAPATH, "flat_atlas_89x95x80.csv"), region_ids_for_voxels, ',')
+
 # ╔═╡ 7cbc9d20-db40-4430-8629-d9518034cf19
 brain_regions = unique(_atlas)
 
@@ -101,15 +117,6 @@ brain_map = Dict(k => i for (i, k) in enumerate(brain_regions))
 
 # ╔═╡ 0187fb1c-bdda-43f1-bfcd-c2ce8b284608
 atlas = [brain_map[z] for z in _atlas];
-
-# ╔═╡ b9ef8122-4336-44b5-88df-32703a949a75
-atlas
-
-# ╔═╡ 63e97dac-4c0b-4fd1-9ddc-613a037ab56d
-unique(atlas)
-
-# ╔═╡ 98ff25bc-d799-4092-a7f5-caf281241f76
-size(atlas)
 
 # ╔═╡ e7a154ca-af3a-47d8-a23b-e6c373ecd874
 # atlas_mask = zeros((90,95,80))
@@ -150,7 +157,7 @@ size(atlas)
 
 # ╔═╡ 9a8f9451-fd00-4d84-a30c-70120906e9d0
 md"""
-## Load RAW CFOS
+## Load CFOS intensities
 """
 
 # ╔═╡ e10bc963-023d-4340-b892-4e44a07e2b33
@@ -161,20 +168,8 @@ begin
 	dims = cfos_data[:dims]
 end
 
-# ╔═╡ 3248bab0-06a3-41c5-9d66-77ea6d25f313
-cfos_data[:ids]
-
-# ╔═╡ e3e9d9bc-3c3d-4f30-84cb-94d7442bf626
-cfos_data[:X]
-
-# ╔═╡ d543e7d1-26d8-4d1f-a8fa-7f0d86a8dafd
-cfos_data
-
-# ╔═╡ d488a287-9e2e-4403-8df9-89a5e7c4a850
-size(fos_raw)
-
-# ╔═╡ 364a174a-a3a4-4116-bc33-052add2d3502
-fos_raw[1]
+# ╔═╡ 503e7334-81df-423b-bacf-6af6ced5bb31
+NUM_MICE = size(fos_raw)[1]
 
 # ╔═╡ 40f98034-db1b-4efa-b04a-89a7eda9f7c3
 md"""
@@ -210,17 +205,14 @@ begin
 		regions[region] = (atlas .== region)
 	end
 	
-	mouse_atlas_act = zeros(168, NUM_REGIONS)
-	for mouse in range(1,168)
+	mouse_atlas_act = zeros(NUM_MICE, NUM_REGIONS)
+	for mouse in range(1,NUM_MICE)
 		for region in range(1, NUM_REGIONS)
 			region_mask = regions[region]
 			mouse_atlas_act[mouse, region] = sum(dot(X_tensor[mouse, :, :, :], region_mask))
 		end
 	end
 end
-
-# ╔═╡ f567ce7f-9ab1-4059-9dfb-c675aeeff753
-mouse_atlas_act
 
 # ╔═╡ 0812449c-d2c7-4dfe-80c2-0df8cd92be52
 bson(joinpath(DATAPATH, "atlas_factors_89x95x80.bson"), Dict(:data=>mouse_atlas_act))
@@ -234,11 +226,11 @@ md"Y position: $(@bind y PlutoUI.Slider(1:dims[2]; show_value=true))"
 # ╔═╡ 3e28dce8-ab4f-413d-831a-bcf29ff95c41
 begin
 	f = Figure(resolution=(1100, 600))
-	ax1 = Axis(f[1,1], title="Coronal section:Allen regions")
-	hm1 = heatmap!(f[1,1], atlas[:, y, :], colorrange = (1, NUM_REGIONS), colormap=:amp)
+	ax1 = Axis(f[1,2], title="Coronal section:Allen regions")
+	hm1 = heatmap!(f[1,2], atlas[:, y, :], colorrange = (1, NUM_REGIONS), colormap=:amp)
 	ax1.yreversed=true
-	ax2 = Axis(f[1,2], title="Coronal section:Log(cfos)")
-	hm2=heatmap!(f[1,2], X_tensor[mouse, :, y, :], colorrange = (-4, 4), colormap=:bluesreds)
+	ax2 = Axis(f[1,1], title="Coronal section:Log(cfos)")
+	hm2=heatmap!(f[1,1], X_tensor[mouse, :, y, :], colorrange = (-4, 4), colormap=:bluesreds)
 	ax2.yreversed=true
 	f
 end
@@ -286,6 +278,7 @@ PLUTO_PROJECT_TOML_CONTENTS = """
 BSON = "fbb218c0-5317-5bc6-957e-2ee96dd4b1f0"
 CairoMakie = "13f3f980-e62b-5c42-98c6-ff1f3baf88f0"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
+DelimitedFiles = "8bb1440f-4735-579b-a4ab-409b98df4dab"
 DrWatson = "634d3b9d-ee7a-5ddf-bec9-22491ea816e1"
 FileIO = "5789e2e9-d7fb-5bc7-8068-2c6fae9b9549"
 HDF5 = "f67ccb44-e63f-5c2f-98bd-6dc0ccc4ba2f"
@@ -315,8 +308,9 @@ TiffImages = "~0.6.0"
 PLUTO_MANIFEST_TOML_CONTENTS = """
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.7.3"
+julia_version = "1.8.0"
 manifest_format = "2.0"
+project_hash = "5cf54a1d14bc2290c16e77adaf31d373c7a6d7d4"
 
 [[deps.AbstractFFTs]]
 deps = ["ChainRulesCore", "LinearAlgebra"]
@@ -349,6 +343,7 @@ version = "0.4.1"
 
 [[deps.ArgTools]]
 uuid = "0dad84c5-d112-42e6-8d28-ef12dabb789f"
+version = "1.1.1"
 
 [[deps.Artifacts]]
 uuid = "56f22d72-fd6d-98f1-02f0-08ddc0907c33"
@@ -471,6 +466,7 @@ version = "3.45.0"
 [[deps.CompilerSupportLibraries_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "e66e0078-7015-5450-92f7-15fbd957f2ae"
+version = "0.5.2+0"
 
 [[deps.Conda]]
 deps = ["Downloads", "JSON", "VersionParsing"]
@@ -549,6 +545,7 @@ version = "0.8.6"
 [[deps.Downloads]]
 deps = ["ArgTools", "FileWatching", "LibCURL", "NetworkOptions"]
 uuid = "f43a241f-c20a-4ad4-852c-f6b1247861c6"
+version = "1.6.0"
 
 [[deps.DrWatson]]
 deps = ["Dates", "FileIO", "JLD2", "LibGit2", "MacroTools", "Pkg", "Random", "Requires", "Scratch", "UnPack"]
@@ -901,10 +898,12 @@ version = "0.3.1"
 [[deps.LibCURL]]
 deps = ["LibCURL_jll", "MozillaCACerts_jll"]
 uuid = "b27032c2-a3e7-50c8-80cd-2d36dbcbfd21"
+version = "0.6.3"
 
 [[deps.LibCURL_jll]]
 deps = ["Artifacts", "LibSSH2_jll", "Libdl", "MbedTLS_jll", "Zlib_jll", "nghttp2_jll"]
 uuid = "deac9b47-8bc7-5906-a0fe-35ac56dc84c0"
+version = "7.84.0+0"
 
 [[deps.LibGit2]]
 deps = ["Base64", "NetworkOptions", "Printf", "SHA"]
@@ -913,6 +912,7 @@ uuid = "76f85450-5226-5b5a-8eaa-529ad045b433"
 [[deps.LibSSH2_jll]]
 deps = ["Artifacts", "Libdl", "MbedTLS_jll"]
 uuid = "29816b5a-b9ab-546f-933c-edad1886dfa8"
+version = "1.10.2+0"
 
 [[deps.Libdl]]
 uuid = "8f399da3-3557-5675-b5ff-fb832c97cbdb"
@@ -1013,6 +1013,7 @@ version = "0.4.3"
 [[deps.MbedTLS_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "c8ffd9c3-330d-5841-b78e-0817d7145fa1"
+version = "2.28.0+0"
 
 [[deps.Missings]]
 deps = ["DataAPI"]
@@ -1031,6 +1032,7 @@ version = "0.3.3"
 
 [[deps.MozillaCACerts_jll]]
 uuid = "14a3606d-f60d-562e-9121-12d972cd8159"
+version = "2022.2.1"
 
 [[deps.NRRD]]
 deps = ["CodecZlib", "FileIO", "ImageAxes", "ImageCore", "Mmap", "Printf", "Quaternions", "StaticArrays", "Unitful"]
@@ -1052,6 +1054,7 @@ version = "1.0.2"
 
 [[deps.NetworkOptions]]
 uuid = "ca575930-c2e3-43a9-ace4-1e988b2c1908"
+version = "1.2.0"
 
 [[deps.Observables]]
 git-tree-sha1 = "dfd8d34871bc3ad08cd16026c1828e271d554db9"
@@ -1073,6 +1076,7 @@ version = "1.3.5+1"
 [[deps.OpenBLAS_jll]]
 deps = ["Artifacts", "CompilerSupportLibraries_jll", "Libdl"]
 uuid = "4536629a-c528-5b80-bd46-f80d51c5b363"
+version = "0.3.20+0"
 
 [[deps.OpenEXR]]
 deps = ["Colors", "FileIO", "OpenEXR_jll"]
@@ -1089,6 +1093,7 @@ version = "3.1.1+0"
 [[deps.OpenLibm_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "05823500-19ac-5b8b-9628-191a04bc5112"
+version = "0.8.1+0"
 
 [[deps.OpenSSL_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -1170,6 +1175,7 @@ version = "0.40.1+0"
 [[deps.Pkg]]
 deps = ["Artifacts", "Dates", "Downloads", "LibGit2", "Libdl", "Logging", "Markdown", "Printf", "REPL", "Random", "SHA", "Serialization", "TOML", "Tar", "UUIDs", "p7zip_jll"]
 uuid = "44cfe95a-1eb2-52ea-b672-e2afdf69b78f"
+version = "1.8.0"
 
 [[deps.PkgVersion]]
 deps = ["Pkg"]
@@ -1296,6 +1302,7 @@ version = "0.3.0+0"
 
 [[deps.SHA]]
 uuid = "ea8e919c-243c-51af-8825-aaa63cd721ce"
+version = "0.7.0"
 
 [[deps.SIMD]]
 git-tree-sha1 = "7dbc15af7ed5f751a82bf3ed37757adf76c32402"
@@ -1428,6 +1435,7 @@ uuid = "4607b0f0-06f3-5cda-b6b1-a6196a1729e9"
 [[deps.TOML]]
 deps = ["Dates"]
 uuid = "fa267f1f-6049-4f14-aa54-33bafae1ed76"
+version = "1.0.0"
 
 [[deps.TableTraits]]
 deps = ["IteratorInterfaceExtensions"]
@@ -1444,6 +1452,7 @@ version = "1.7.0"
 [[deps.Tar]]
 deps = ["ArgTools", "SHA"]
 uuid = "a4e569a6-e804-4fa4-b0f3-eef7a1d5b13e"
+version = "1.10.0"
 
 [[deps.TensorCore]]
 deps = ["LinearAlgebra"]
@@ -1570,6 +1579,7 @@ version = "1.4.0+3"
 [[deps.Zlib_jll]]
 deps = ["Libdl"]
 uuid = "83775a58-1f1d-513f-b197-d71354ab007a"
+version = "1.2.12+3"
 
 [[deps.isoband_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -1592,6 +1602,7 @@ version = "0.15.1+0"
 [[deps.libblastrampoline_jll]]
 deps = ["Artifacts", "Libdl", "OpenBLAS_jll"]
 uuid = "8e850b90-86db-534c-a0d3-1478176c7d93"
+version = "5.1.1+0"
 
 [[deps.libfdk_aac_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -1620,10 +1631,12 @@ version = "1.3.7+1"
 [[deps.nghttp2_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "8e850ede-7688-5339-a07c-302acd2aaf8d"
+version = "1.48.0+0"
 
 [[deps.p7zip_jll]]
 deps = ["Artifacts", "Libdl"]
 uuid = "3f19e933-33d8-53b3-aaab-bd5110c3b7a0"
+version = "17.4.0+0"
 
 [[deps.x264_jll]]
 deps = ["Artifacts", "JLLWrappers", "Libdl", "Pkg"]
@@ -1654,13 +1667,14 @@ version = "3.5.0+0"
 # ╠═624e9433-1f6e-4158-a43c-3fe957c35aff
 # ╟─0ba9b019-cdea-4fd1-a539-7e75aefa387e
 # ╠═fbc174d2-6825-4114-a78f-eabadb7b9906
+# ╠═bd0ffca8-4166-4d13-b86f-e8a36f5f8ddf
+# ╠═b08ab67a-3872-47ac-b94e-8332e545fa62
+# ╠═444da615-0dfd-4bca-b067-6aeddcedf3b0
+# ╠═b5d065c0-f0d7-4e1c-9f96-2e25293da419
 # ╠═7cbc9d20-db40-4430-8629-d9518034cf19
 # ╠═1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
 # ╠═cb7f1a4b-8065-4b28-b443-ea36b7f825b6
 # ╠═0187fb1c-bdda-43f1-bfcd-c2ce8b284608
-# ╠═b9ef8122-4336-44b5-88df-32703a949a75
-# ╠═63e97dac-4c0b-4fd1-9ddc-613a037ab56d
-# ╠═98ff25bc-d799-4092-a7f5-caf281241f76
 # ╠═e7a154ca-af3a-47d8-a23b-e6c373ecd874
 # ╠═ab7b4909-f5d1-4522-a24c-9395e2114654
 # ╠═fe53bea2-bcb1-4a35-a696-41d20430096d
@@ -1671,11 +1685,7 @@ version = "3.5.0+0"
 # ╠═525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
 # ╟─9a8f9451-fd00-4d84-a30c-70120906e9d0
 # ╠═e10bc963-023d-4340-b892-4e44a07e2b33
-# ╠═3248bab0-06a3-41c5-9d66-77ea6d25f313
-# ╠═e3e9d9bc-3c3d-4f30-84cb-94d7442bf626
-# ╠═d543e7d1-26d8-4d1f-a8fa-7f0d86a8dafd
-# ╠═d488a287-9e2e-4403-8df9-89a5e7c4a850
-# ╠═364a174a-a3a4-4116-bc33-052add2d3502
+# ╠═503e7334-81df-423b-bacf-6af6ced5bb31
 # ╟─40f98034-db1b-4efa-b04a-89a7eda9f7c3
 # ╠═93c71daf-bbfb-45bd-9ba3-924356bc7384
 # ╠═512a2e3a-491a-4aa7-a1d6-01c6d63ab2cc
@@ -1686,7 +1696,6 @@ version = "3.5.0+0"
 # ╟─94ce409c-89b1-4260-936e-8e29cc1cdcea
 # ╠═daee5969-2162-4d14-a12d-ae4541d212e6
 # ╠═199b41d6-e732-48a0-83ee-dbe4fa090bc5
-# ╠═f567ce7f-9ab1-4059-9dfb-c675aeeff753
 # ╠═0812449c-d2c7-4dfe-80c2-0df8cd92be52
 # ╟─17f0d678-64c8-408c-a6fa-485959b6fcb5
 # ╟─fa68fb31-820c-4cb1-bdc8-9a872f9bdf86

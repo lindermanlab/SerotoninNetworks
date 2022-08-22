@@ -1,3 +1,6 @@
+# this script finishes the preprocessing of the data
+# ie the data files we use in our analyses are outputted by this script
+
 using Pkg 
 Pkg.activate(joinpath(@__DIR__, "../../dev/"))
 
@@ -23,7 +26,6 @@ m = length(mice)
 
 
 # Make matrix
-# here is where infromation is getting loss perhaps.
 fos = reduce(vcat, [reshape(m.cfos, 1, :) for m in mice])
 fos_dims = size(mice[1].cfos)
 drugs = [m.drug for m in mice]

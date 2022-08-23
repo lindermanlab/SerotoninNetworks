@@ -4,6 +4,7 @@
 include("util.jl")
 include("config.jl")
 
+# cfg gives us the hyperparameters we wil use 
 cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 
 
@@ -88,7 +89,7 @@ function run(cfg)
         else
             bson(fos_factor_results_path(cfg.name); results...)
     end
-    # change this for behavoir vs cfos
+    # change this for behavior vs cfos
     return err.fte , sparsity
 
 end

@@ -176,6 +176,7 @@ mutable struct MatrixFactorization <: AbstractFactorization
 end
 MatrixFactorization(data, k; loss=SquareLoss(1.0)) = MatrixFactorization(data, k, loss)
 
+#note that Base.size has only 2 entries, which works for the alternating approach for W and H
 Base.size(M::MatrixFactorization) = ((size(M.data, 1), M.k), (size(M.data, 2), M.k))
 
 function predict!(F::MatrixFactorization, X, (W, H))
@@ -198,7 +199,19 @@ function gradient(M::MatrixFactorization, i::Int, (W, H), resid, dR)
     end
 end
 
+#=Begin AllenFactorization=#
+mutable struct AllenFactorization <: AbstractFactorization
+    data::Matrix
+    regions::Vector
+    k::Int
+    base_factorization::AbstractFactorization
+    loss::AbstractLoss
+end
 
+AllenFactorization(data::Matrix{<:Real}, regions::Vector{<:Int}, k; weight=1.0) = 
+    AllenFactorization(data, regions, k, MatrixFactorization(data, k), SquareLoss(weight))
+
+#=End AllenFactorization=#
 
 
 mutable struct CrossEntropyFactorization <: AbstractFactorization

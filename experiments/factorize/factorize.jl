@@ -42,10 +42,13 @@ function run(cfg)
         hidden_pc=cfg.hidden_pc,
     )
 
+    A = get_allen()
+
     # =====
     # Set up joint model
     # =====
-    model_f = MatrixFactorization(Xf, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf))
+    # model_f = MatrixFactorization(Xf, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf))
+    model_f = AllenFactorization(Xf, A, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf))
     model_b = TensorFactorization(Xb, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wb), Mb))
 
     dims = [[1, 2], [1, 3, 4, 5]]  
@@ -55,7 +58,7 @@ function run(cfg)
     # Solve joint model
     # =====
     alg_params = (opt=cfg.opt, num_iters=cfg.num_iters, constr=cfg.constr, λ1=cfg.λ1, λ2=cfg.λ2, verbose=true)
-    @time θ, history = projected_gradient_descent(model; alg_params...)
+    @time θ, history = projected_gradient_descent(model; alg_params...) #this line is where learning occurs, i.e. with projected_gradient_descent
 
     # =====
     # Report variance explained

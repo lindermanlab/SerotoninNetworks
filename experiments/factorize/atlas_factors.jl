@@ -86,7 +86,7 @@ DOWN = 4
 
 # ╔═╡ 0ba9b019-cdea-4fd1-a539-7e75aefa387e
 md"""
-### Load Atlas Alan Brain Regions
+### Load Allen Brain Regions
 """
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906

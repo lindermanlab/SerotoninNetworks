@@ -22,6 +22,8 @@ FOS_DATA = joinpath(joinpath(@__DIR__, "../../data"), "cfos_data.bson")
 
 FOS_FACTOR_RESULTS = joinpath(joinpath(@__DIR__, "../../data"), "cfos_factorization_results.bson")
 
+ALLEN_REGIONS = joinpath(joinpath(@__DIR__, "../../data"), "atlas_89x95x80.bson")
+
 FACTOR_NAMES = (
     "mouse",
     "fos",
@@ -115,7 +117,13 @@ function get_fos_data(;
     return X, M_train, M_obs
 end
 
-
+function get_allen()
+    #load atlas
+    _bson_file = BSON.load(ALLEN_REGIONS)
+    A = _bson_file[:atlas]
+    A = reshape(A, 1, :)
+    return(A)
+end
 
 
 # # Save inputs

@@ -215,9 +215,9 @@ mutable struct AllenFactorization <: AbstractFactorization
     loss::AbstractLoss
 end
 
-AllenFactorization(data::Matrix{<:Real}, regions::Vector{<:Int}, k; weight=1.0) = 
+AllenFactorization(data::Matrix{<:Real}, regions::Vector{<:Int}, k; loss=SquareLoss(1.0)) = 
     AllenFactorization(data, regions, unique(regions), (unique(regions) .== regions'), 
-    length(regions), k, length(unique(regions)), MatrixFactorization(data, k), SquareLoss(weight))
+    length(regions), k, length(unique(regions)), MatrixFactorization(data, k), loss)
 
 #note that Base.size has only 2 entries, which works for the alternating approach for W and H
 Base.size(F::AllenFactorization) = ((size(F.data, 1), F.k), (size(F.data, 2), F.k))

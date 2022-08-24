@@ -180,3 +180,20 @@ CONFIG_CFOS_NON_NEG = [ make_config(
     opt = ADAM(1f-1),
 
 ) for (ind, (λ, seed, k)) in enumerate(_cofs_params)]
+
+#configuration for AllenFactorization
+CONFIG_ALLEN = [ make_config(
+    name = "cfos_run_$(ind)",
+    id = "20",
+    # change to non neg
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    # Dynamically change L1
+    λ1 = (0, λ , 10f0, 0, 0),
+    λ2 = (1f2,0, 0, 0, 0),
+    # set wb to zero to run only on the cfos
+    wb = 0,
+    num_iters = 50,
+    K = k,
+    opt = ADAM(1f-1),
+
+) for (ind, (λ, seed, k)) in enumerate(_cofs_params)]

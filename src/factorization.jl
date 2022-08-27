@@ -207,14 +207,13 @@ mutable struct AllenFactorization <: AbstractFactorization
     data::Matrix
     regions::Vector #a vector of length n mapping each voxel to a region
     region_ids::Vector #a vector of length a containing the unique region ids
-    voxels_to_regions:::Matrix #a boolean matrix giving a way to translate from voxels to regions, size (a,n)
+    voxels_to_regions::Matrix #a boolean matrix giving a way to translate from voxels to regions, size (a,n)
     n::Int #number of voxels
     k::Int
     a::Int #unumber of regions
     base_factorization::AbstractFactorization
     loss::AbstractLoss
 end
-
 AllenFactorization(data::Matrix{<:Real}, regions::Vector{<:Int}, k; loss=SquareLoss(1.0)) = 
     AllenFactorization(data, regions, unique(regions), (unique(regions) .== regions'), 
     length(regions), k, length(unique(regions)), MatrixFactorization(data, k), loss)
@@ -236,14 +235,14 @@ function gradient(F::AllenFactorization, i::Int, (W, H), resid, dR)
         # compute intermediate terms for entropy derivative
         Hk = sum(H, dims=1) #get the total for each factor, size (1,k)
         Hn = H ./ Hk #normalize each factor so that it sums to 1, size (n,k)
-        pAK = transpose(F.voxels_to_regions @ Hn) # gives the probability mass factor k gives to region a, size (k,a)
+        pAK = transpose((F.voxels_to_regions * Hn)) # gives the probability mass factor k gives to region a, size (k,a)
         expandpAK = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(pAK, (1,F.k,F.a)) #size (n,k,a)
         expandHk = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(Hk, (1, F.k, 1)) .* reshape(ones(F.a), (1, 1, F.a)) # size(n,k,a)
-        LogpAK = 1 .+ log.(expandpAK)) #size (n,k,a)
+        LogpAK = 1 .+ log.(expandpAK) #size (n,k,a)
         expandVtoR = reshape(transpose(F.voxels_to_regions), (F.n, 1, F.a)) .* reshape(ones(F.k), (1, F.k, 1)) #size (n,k,a)
         U = - LogpAK .* (expandVtoR .- expandpAK) ./ expandHk #size (n,k,a)
         compU = sum(U, dims=3) #size (n,k,1)
-        return (dR' * W) + compU[:, :, 1] #size (n,k) 
+        return (dR' * W) + compU[:, :, 1] #size (n,k)
     else
         error("`MatrixFactorization` only has two parameters.")
     end

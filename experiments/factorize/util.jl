@@ -14,15 +14,13 @@ using Revise
 using SerotoninNetworks
 
 
-DATAPATH = joinpath(@__DIR__, "../../data")
+DATAPATH = joinpath(@__DIR__, "../../data/")
 
-ALT_DATAPATH = joinpath(@__DIR__, "../../data/20-300")
+FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
 
-FOS_DATA = joinpath(joinpath(@__DIR__, "../../data"), "cfos_data.bson")
+FOS_FACTOR_RESULTS = joinpath(DATAPATH, "cfos_factorization_results.bson")
 
-FOS_FACTOR_RESULTS = joinpath(joinpath(@__DIR__, "../../data"), "cfos_factorization_results.bson")
-
-ALLEN_REGIONS = joinpath(joinpath(@__DIR__, "../../data"), "atlas_89x95x80.bson")
+ALLEN_REGIONS = joinpath(DATAPATH, "atlas_89x95x80.bson")
 
 FACTOR_NAMES = (
     "mouse",

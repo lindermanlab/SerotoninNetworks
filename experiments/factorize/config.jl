@@ -134,7 +134,8 @@ CONFIG_OPT_CFOS = make_config(
     λ2 = (1f2, 0, 0, 0, 0),
     wb = 0,
     K = 10,
-    num_iters =  250,
+    num_iters = 3,
+    #num_iters =  250,
     opt = ADAM(1f-1),
 )
 

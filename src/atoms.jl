@@ -46,7 +46,7 @@ end
 
 compute(l::SumLoss, x) = (l.weight / length(x)) * sum(x)
 
-function gradient!(l::AbsoluteLoss, dx, x)
+function gradient!(l::SumLoss, dx, x)
     @. dx = (l.weight / length(x))
     return dx
 end

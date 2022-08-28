@@ -115,12 +115,19 @@ function get_fos_data(;
     return X, M_train, M_obs
 end
 
-function get_allen()
+function get_allen(count_thresh=25)
+    # Load raw data
+    _bson_file = BSON.load(FOS_DATA)
+    X, dims, drugs, ids = [_bson_file[k] for k in [:X, :dims, :drugs, :ids]]
+
+    # find dead voxels
+    alive_voxels = (sum(X, dims=1) .> count_thresh)[1, :]
+
     #load atlas
-    _bson_file = BSON.load(ALLEN_REGIONS)
-    A = _bson_file[:atlas]
-    A = reshape(A, 1, :)
-    return(A)
+    _atlas_bson = BSON.load(ALLEN_REGIONS)
+    A = _atlas_bson[:atlas]
+    A = A[alive_voxels]
+    return(vec(A))
 end
 
 

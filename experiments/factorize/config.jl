@@ -25,6 +25,7 @@ CONFIG_BASE = (
     λ2 = (0, 1f2, 0, 0, 0),
     wf = 1f2,
     wb = 1f-2,
+    wa = 0,
 
     # Algorithm
     opt = RMSProp(1f-1),
@@ -191,6 +192,7 @@ CONFIG_ALLEN = make_config(
     λ1 = (0, 0, 10f0, 0, 0),
     λ2 = (1f2, 0, 0, 0, 0),
     wb = 0,
+    wa = 1f2, #how much weight to put on the allen factorization
     K = 10,
     num_iters = 3,
     #num_iters =  250,

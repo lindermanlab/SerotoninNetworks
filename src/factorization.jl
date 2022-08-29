@@ -213,10 +213,11 @@ mutable struct AllenFactorization <: AbstractFactorization
     a::Int #unumber of regions
     base_factorization::AbstractFactorization
     loss::AbstractLoss
+    weight #weight to place on the Allen Region
 end
-AllenFactorization(data::Matrix{<:Real}, regions::Vector{<:Int}, k; loss=SquareLoss(1.0)) = 
+AllenFactorization(data::Matrix{<:Real}, regions::Vector{<:Int}, k; loss=SquareLoss(1.0), weight=0) = 
     AllenFactorization(data, regions, unique(regions), (unique(regions) .== regions'), 
-    length(regions), k, length(unique(regions)), MatrixFactorization(data, k), loss)
+    length(regions), k, length(unique(regions)), MatrixFactorization(data, k), loss, weight)
 
 #note that Base.size has only 2 entries, which works for the alternating approach for W and H
 Base.size(F::AllenFactorization) = ((size(F.data, 1), F.k), (size(F.data, 2), F.k))
@@ -232,17 +233,21 @@ function gradient(F::AllenFactorization, i::Int, (W, H), resid, dR)
     if i == 1  # Gradient with respect to W, size (m, k)
         return dR * H
     elseif i == 2  # Gradient with respect to H, size (n, k)
-        # compute intermediate terms for entropy derivative
-        Hk = sum(H, dims=1) #get the total for each factor, size (1,k)
-        Hn = H ./ Hk #normalize each factor so that it sums to 1, size (n,k)
-        pAK = transpose((F.voxels_to_regions * Hn)) # gives the probability mass factor k gives to region a, size (k,a)
-        expandpAK = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(pAK, (1,F.k,F.a)) #size (n,k,a)
-        expandHk = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(Hk, (1, F.k, 1)) .* reshape(ones(F.a), (1, 1, F.a)) # size(n,k,a)
-        LogpAK = 1 .+ log.(expandpAK) #size (n,k,a)
-        expandVtoR = reshape(transpose(F.voxels_to_regions), (F.n, 1, F.a)) .* reshape(ones(F.k), (1, F.k, 1)) #size (n,k,a)
-        U = - LogpAK .* (expandVtoR .- expandpAK) ./ expandHk #size (n,k,a)
-        compU = sum(U, dims=3) #size (n,k,1)
-        return (dR' * W) + compU[:, :, 1] #size (n,k)
+        if F.weight == 0
+            return dR' * W
+        else
+            # compute intermediate terms for entropy derivative
+            Hk = sum(H, dims=1) #get the total for each factor, size (1,k)
+            Hn = H ./ Hk #normalize each factor so that it sums to 1, size (n,k)
+            pAK = transpose((F.voxels_to_regions * Hn)) # gives the probability mass factor k gives to region a, size (k,a)
+            expandpAK = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(pAK, (1,F.k,F.a)) #size (n,k,a)
+            expandHk = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(Hk, (1, F.k, 1)) .* reshape(ones(F.a), (1, 1, F.a)) # size(n,k,a)
+            LogpAK = 1 .+ log.(expandpAK .+ floatmin(eltype(H))) #size (n,k,a). Add in floatmin to stablize log
+            expandVtoR = reshape(transpose(F.voxels_to_regions), (F.n, 1, F.a)) .* reshape(ones(F.k), (1, F.k, 1)) #size (n,k,a)
+            U = - LogpAK .* (expandVtoR .- expandpAK) ./ expandHk #size (n,k,a)
+            compU = sum(U, dims=3) #size (n,k,1)
+            return (dR' * W) + F.weight * compU[:, :, 1] #size (n,k)
+        end
     else
         error("`MatrixFactorization` only has two parameters.")
     end

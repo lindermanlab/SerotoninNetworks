@@ -59,7 +59,7 @@ CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
     λ2 = (0f0, 0, 0, 0, 0),
 )
 
-CONFING_OPT_BEHAVIOR = make_config(
+CONFIG_OPT_BEHAVIOR = make_config(
     flatten = true,
     name = "best_low_k",
     id = "10",
@@ -135,8 +135,7 @@ CONFIG_OPT_CFOS = make_config(
     λ2 = (1f2, 0, 0, 0, 0),
     wb = 0,
     K = 10,
-    num_iters = 3,
-    #num_iters =  250,
+    num_iters =  250,
     opt = ADAM(1f-1),
 )
 

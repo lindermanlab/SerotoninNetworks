@@ -7,6 +7,12 @@ using InteractiveUtils
 # ╔═╡ 6a6e0124-cbf7-11ec-11e5-d1e8d2381360
 using Pkg; Pkg.activate("../../dev")
 
+# ╔═╡ 7ae1f8e7-7ddd-4fcd-bf9c-acae1d7488f2
+begin
+	Pkg.add("CairoMakie")
+	using CairoMakie
+end
+
 # ╔═╡ e5f85fff-47f6-405b-9d4a-edd3200c2d5a
 using BSON
 
@@ -19,11 +25,15 @@ using LinearAlgebra
 # ╔═╡ 38cc281c-124a-44b6-b2da-007f050e60c2
 using SerotoninNetworks
 
-# ╔═╡ 7ae1f8e7-7ddd-4fcd-bf9c-acae1d7488f2
-using CairoMakie
-
 # ╔═╡ 713c4727-64bb-4ee4-b94c-6d718aec6f46
 using Clustering
+
+# ╔═╡ d74b7c91-d603-48af-b3a7-a5d298d4dab9
+md"""
+# Drug Classification
+
+This notebook takes various unsupervised learning approaches (eg factor analysis) and looks at their ability to make predictions about which drug was administered to a mouse.
+"""
 
 # ╔═╡ 385f5b84-cd21-435b-af9c-33676d4b5f70
 import StatsBase
@@ -37,95 +47,26 @@ stats = StatsBase
 # ╔═╡ 1d5f6399-15a4-42ef-9207-1f8cab07290b
 module tools include("./utils.jl") end
 
-# ╔═╡ e1258ff6-1d36-4253-8875-7dea19938149
-# module tools_fact include("../factorize/util.jl") end
-
-# ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
-md"""
-## Score Datasets
-"""
-
-# ╔═╡ e2969ff4-d52f-41f1-b58d-7f44c1691ed0
-function get_best_score(scores)
-	avg_scores = StatsBase.mean(scores, dims=2)[:]
-	best_model = argmax(avg_scores)
-	return best_model, avg_scores[best_model]
-end
-
-# ╔═╡ 88bb0010-1d00-41e7-9e68-9c3f51ec5c75
-md"""
-## Confusion Matrices
-"""
-
-# ╔═╡ d0a3c0ce-55b9-4206-9037-1285845fc7e2
-get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
-
-# ╔═╡ 8af98554-3627-4b43-b30c-6d8bd1c5a0ae
-vcat(1:1:9, 10:10:100)
-
-# ╔═╡ f91b8212-bc00-4413-9a7d-407b95a0780a
-VALIDATION_FOLDS = 101:105
-
-# ╔═╡ 09d38d7c-76ca-4be4-9553-fb74e8814edd
-md"""
-## Feature Importance
-"""
-
-# ╔═╡ ceb96c7c-3690-4eba-9022-cc215a593313
-md"""
-## Feature Correlations
-"""
-
-# ╔═╡ f53f27f6-eba1-4635-8a43-57e1ff7df98c
-feature_correlation_dataset = :atlas_cfos_regions
-
-# ╔═╡ 22f0db08-d154-45e7-8019-424e3ca7383d
-function get_feature_groups(X; h=1.0)
-	Σ = stats.cor(X)
-	dendro = hclust(1 .- Σ, linkage=:complete)
-	groups = cutree(dendro; h=h)
-
-	return groups
-end
-
-# ╔═╡ 716fce5b-bb4a-4acb-b171-16800d890740
-md"""
-## Create Data
-"""
-
-# ╔═╡ 92fea346-b687-47ed-807c-0c553eddff6c
-drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
-
-# ╔═╡ 85c119f9-6031-4307-a97f-7a423d92fa82
-labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behavior , :cfos_factors, :atlas_cfos_regions]
-
-# ╔═╡ e2c18683-f925-463b-94b8-89dc51afb4b2
-labels[2]
-
-# ╔═╡ 70cdfc96-e5ba-482c-9aff-631f1b89c793
-num_datasets = length(labels)
-
-# ╔═╡ 3d3a0d65-b254-449a-9f66-da66e42157bc
-short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "cfos", "atlas"]
-
-# ╔═╡ fa9aa0a3-0ce4-4aff-bc5c-c7e0068b1426
+# ╔═╡ cc45b340-dda4-406c-b33e-706a6cae41ba
 md"""
 ## Load Raw Behavioral Data
+
+First, we load in raw behavior data, such as the position, velocity, and epoch of the mice.
 """
 
-# ╔═╡ 75cbd2d9-66a3-4878-b635-d5b48034a159
+# ╔═╡ 165e44e0-1265-415f-9156-72a679e27743
 ids = get_all_ids()
 
-# ╔═╡ b030272a-abe5-4bfd-bf19-c1ae5c8dc276
+# ╔═╡ 2523f46c-bf37-4b35-919a-da5302b68acf
 NUM_POS = 10
 
-# ╔═╡ 454a5cec-f2e3-450d-96af-625ed4215887
+# ╔═╡ 46c4118b-e315-4fff-a15b-20ea6ac167f9
 NUM_VEL = 10
 
-# ╔═╡ de62aa0e-4ee5-4629-8e8b-5e0a24d6dc6e
+# ╔═╡ 4a3068be-d2a2-4923-870a-cccb0ee912c1
 NUM_EPOCH = 12
 
-# ╔═╡ bd706862-a663-49d5-978b-425212943e56
+# ╔═╡ f50f16b8-6243-4cfa-bdf2-52a44d958e40
 mice = make_mice(
 	ids; 
 	num_position_bins=NUM_POS, 
@@ -133,82 +74,48 @@ mice = make_mice(
 	use_fos=false
 )
 
-# ╔═╡ ae3f1e96-9493-416f-90ff-16ee653e485d
+# ╔═╡ aa7cad5b-4f46-4e3b-b7d5-8812a1790a68
 num_mice = length(mice)
 
-# ╔═╡ c2d787ab-d66a-4f1f-a639-7901b7238954
+# ╔═╡ 9bb13e62-1636-4012-8303-2cf15f50332d
 y = [m.drug for m in mice]
 
-# ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
-test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
-
-# ╔═╡ 5edd6e53-b983-45d6-8c91-62cdad350b85
-num_classes = length(unique(y))
-
-# ╔═╡ f4686f28-8186-40b6-bf20-637581fcfe5f
+# ╔═╡ c6cc25f4-d2f7-4fbe-a393-ec731d2730db
 length(y)
 
-# ╔═╡ f09e6416-2916-4ddd-8d6a-ddccadbb375a
+# ╔═╡ 58a495d3-e253-4eef-9f71-0959bae803bc
 datadir(f) = joinpath("../../data/", f)
 
-# ╔═╡ 081a3409-ba1e-4d9d-ba6b-898dd1c8e88a
+# ╔═╡ 53399b16-647e-49e0-96a8-42a9a649e7ad
 make_data_matrix = op -> mapreduce(m -> reshape(op(m), 1, :), vcat, mice)
 
-# ╔═╡ 3fc12446-e393-49de-a52e-37ba4a7c7217
-md"""
-## Load RAW CFOS
-"""
-
-# ╔═╡ 3a11cb83-c694-4214-afac-25c9c769bfbb
-# begin
-# 	FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
-# 	cfos_data = BSON.load(FOS_DATA)
-# 	fos_raw = cofs_data[:X]
-# end
-
-# ╔═╡ be179ca3-803c-408c-b660-448e718a3682
-# fos_raw, train_fos, test_fos = tools_fact.get_fos_data(; 
-#         log_transform= true,
-#         should_center= true,
-#         standardize_voxel_weights= false, 
-#         hidden_pc= 0.2,
-#     )
-
-# ╔═╡ 9e8cda34-3396-4b55-bc94-17a75ec504de
-# size(fos_raw)
-
-# ╔═╡ 073e7c09-2541-4208-bf08-79dca6e24edb
+# ╔═╡ 96b3798a-15fb-4a76-ba9c-ae2d67ef8156
 md"""
 ## Factor Data
+
+Now, we load in supervised representations from factor analysis, such as
+* factors trained on moseq syllables
+* factors trained on cfos
+* summed cfos intensity in different Allen regions
 """
 
-# ╔═╡ 4e7d8bff-3115-4e66-9244-89f1d57fff09
-# joint_drug_sparse_factors = BSON.load("../../data/cfos_factor_results_joint_bd.bson")[:θ][1];
+# ╔═╡ 3cc03db1-bd3a-4b42-a17d-5f2682a4bdc2
+cfos_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson")[:θ][1];
 
-# ╔═╡ 8ff3f4dd-7e07-4d9c-8a0e-09e8c6e5a8a3
-# joint_brain_sparse_factors = BSON.load("../../data/cfos_factor_results_joint_brain_sparse.bson")[:θ][1];
+# ╔═╡ fc156336-3180-468c-8ac4-dc8d464b13c4
+cfos_regions = BSON.load("../../data/atlas_factors_89x95x80.bson")[:data]
 
-# ╔═╡ e208e9f6-2ffe-4620-b443-1224126dbad4
-behavior_factors = BSON.load("../../data/best_factor_results_2/cfos_factor_results_best_low_k_2.bson")[:θ][1];
+# ╔═╡ b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
+behavior_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson")[:θ][1];
 
-# ╔═╡ 50fde87c-147c-4947-8419-748ff3d9ef5f
-cfos_factors = BSON.load("../../data/best_cfos_factors/cfos_factor_results_best_low_k.bson")[:θ][1];
-
-# ╔═╡ 493c4220-b1a1-4297-bed5-762d43089f18
-size(cfos_factors)
-
-# ╔═╡ 4cc0cc0d-bc7d-4900-b914-c6b4891d8e71
-cfos_factors
-
-# ╔═╡ dacc5fe6-b131-407c-ba9b-125c18b40050
+# ╔═╡ 5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
 md"""
-## Atlas Brain Regions
+## Process Data
+
+Here we combine the behavior and factor data we have loaded in the previous two sections, and combine them into dictionaries for easy use later in the notebook.
 """
 
-# ╔═╡ b5fbbeb5-f61b-42d0-89cb-6780a073a79d
-cfos_regions = BSON.load("../../data/atlas_factors.bson")[:data]
-
-# ╔═╡ 4d293e55-1af0-4304-8bf6-64f33b9fc9b4
+# ╔═╡ a9d3c039-4755-4f84-b8ea-0d2721e48a49
 features = Dict(
 	:cfos_factors => cfos_factors,
 	:atlas_cfos_regions => cfos_regions,
@@ -228,6 +135,26 @@ features = Dict(
 	),
 );
 
+# ╔═╡ a5c515f7-5273-4f31-af95-9a38302aaee4
+num_classes = length(unique(y))
+
+# ╔═╡ bfeb0f0f-1bf9-42b4-a4f2-9d6fa46b7937
+drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
+
+# ╔═╡ bd7c79c9-d3d7-40e9-89ef-8fc9fe7a46a3
+labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behavior , :cfos_factors, :atlas_cfos_regions]
+
+# ╔═╡ 88789312-e7bc-48e3-8157-7de09892e18f
+num_datasets = length(labels)
+
+# ╔═╡ 28b50ba8-7a9f-4290-8207-023b3357864b
+short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "cfos", "atlas"]
+
+# ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
+md"""
+## Score Datasets
+"""
+
 # ╔═╡ a667f215-a073-4874-886d-ae04447ae749
 begin
 	results = Dict()
@@ -235,6 +162,33 @@ begin
 		results[k] = tools.train_classifier(X, y)
 	end
 end
+
+# ╔═╡ e2969ff4-d52f-41f1-b58d-7f44c1691ed0
+function get_best_score(scores)
+	avg_scores = StatsBase.mean(scores, dims=2)[:]
+	best_model = argmax(avg_scores)
+	return best_model, avg_scores[best_model]
+end
+
+# ╔═╡ 88bb0010-1d00-41e7-9e68-9c3f51ec5c75
+md"""
+## Confusion Matrices
+"""
+
+# ╔═╡ d0a3c0ce-55b9-4206-9037-1285845fc7e2
+get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
+
+# ╔═╡ e2c18683-f925-463b-94b8-89dc51afb4b2
+labels[2]
+
+# ╔═╡ 8af98554-3627-4b43-b30c-6d8bd1c5a0ae
+vcat(1:1:9, 10:10:100)
+
+# ╔═╡ f91b8212-bc00-4413-9a7d-407b95a0780a
+VALIDATION_FOLDS = 101:105
+
+# ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
 
 # ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
 begin
@@ -344,6 +298,28 @@ end
 
 # ╔═╡ fb40f084-63de-4847-b7a8-184f600d319f
 make_confusion_plot()
+
+# ╔═╡ 09d38d7c-76ca-4be4-9553-fb74e8814edd
+md"""
+## Feature Importance
+"""
+
+# ╔═╡ ceb96c7c-3690-4eba-9022-cc215a593313
+md"""
+## Feature Correlations
+"""
+
+# ╔═╡ f53f27f6-eba1-4635-8a43-57e1ff7df98c
+feature_correlation_dataset = :atlas_cfos_regions
+
+# ╔═╡ 22f0db08-d154-45e7-8019-424e3ca7383d
+function get_feature_groups(X; h=1.0)
+	Σ = stats.cor(X)
+	dendro = hclust(1 .- Σ, linkage=:complete)
+	groups = cutree(dendro; h=h)
+
+	return groups
+end
 
 # ╔═╡ e20f0b05-2a70-46cb-a057-9f18bd3d5d78
 begin
@@ -461,31 +437,8 @@ let
 	fig
 end
 
-# ╔═╡ b69b05fb-177e-4b17-9629-535125ff58ba
-md"""
-## Appendix
-"""
-
-# ╔═╡ 497cd785-66a0-4aff-a0a0-489132f54446
-# rfm(X; n=100) = [X max.(0, X * randn(size(X, 2), n))]
-
-# ╔═╡ 3802d6dd-431c-411b-bc3e-787b5fb7c94a
-# function pc(X; k=5)
-# 	u, s, v = svd(features[:position])
-# 	return u[:, 1:k] * diagm(s[1:k]) * v[:, 1:k]'
-# end
-
-# ╔═╡ 9c5837cb-a60c-45f1-b53e-045fa7f965ea
-# models = [
-# 	LogisticRegression(; multi_class="ovr", solver="liblinear", max_iter=1000, 
-# 		C=1e-7),
-# 	RandomForestClassifier(max_depth=20, n_estimators=100, max_features=1),
-# 	AdaBoostClassifier(),
-# 	SVC(kernel="poly", C=1e1),
-# 	MultinomialNB(),
-# ];
-
 # ╔═╡ Cell order:
+# ╟─d74b7c91-d603-48af-b3a7-a5d298d4dab9
 # ╠═6a6e0124-cbf7-11ec-11e5-d1e8d2381360
 # ╠═e5f85fff-47f6-405b-9d4a-edd3200c2d5a
 # ╠═488787ff-4f7f-42b5-8462-11e36a473ce6
@@ -496,13 +449,34 @@ md"""
 # ╠═a69f987f-eaaa-4d6d-a1fe-5810d7e32817
 # ╠═13ff6a6f-4a4c-4bb6-b1d0-49ecc6a04e5a
 # ╠═1d5f6399-15a4-42ef-9207-1f8cab07290b
-# ╠═e1258ff6-1d36-4253-8875-7dea19938149
 # ╠═713c4727-64bb-4ee4-b94c-6d718aec6f46
+# ╟─cc45b340-dda4-406c-b33e-706a6cae41ba
+# ╠═165e44e0-1265-415f-9156-72a679e27743
+# ╠═2523f46c-bf37-4b35-919a-da5302b68acf
+# ╠═46c4118b-e315-4fff-a15b-20ea6ac167f9
+# ╠═4a3068be-d2a2-4923-870a-cccb0ee912c1
+# ╠═f50f16b8-6243-4cfa-bdf2-52a44d958e40
+# ╠═aa7cad5b-4f46-4e3b-b7d5-8812a1790a68
+# ╠═9bb13e62-1636-4012-8303-2cf15f50332d
+# ╠═c6cc25f4-d2f7-4fbe-a393-ec731d2730db
+# ╠═58a495d3-e253-4eef-9f71-0959bae803bc
+# ╠═53399b16-647e-49e0-96a8-42a9a649e7ad
+# ╟─96b3798a-15fb-4a76-ba9c-ae2d67ef8156
+# ╠═3cc03db1-bd3a-4b42-a17d-5f2682a4bdc2
+# ╠═fc156336-3180-468c-8ac4-dc8d464b13c4
+# ╠═b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
+# ╟─5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
+# ╠═a9d3c039-4755-4f84-b8ea-0d2721e48a49
+# ╠═a5c515f7-5273-4f31-af95-9a38302aaee4
+# ╠═bfeb0f0f-1bf9-42b4-a4f2-9d6fa46b7937
+# ╠═88789312-e7bc-48e3-8157-7de09892e18f
+# ╠═bd7c79c9-d3d7-40e9-89ef-8fc9fe7a46a3
+# ╠═28b50ba8-7a9f-4290-8207-023b3357864b
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 # ╠═a667f215-a073-4874-886d-ae04447ae749
 # ╟─e2969ff4-d52f-41f1-b58d-7f44c1691ed0
 # ╟─88bb0010-1d00-41e7-9e68-9c3f51ec5c75
-# ╟─d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+# ╠═d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
 # ╠═d0a3c0ce-55b9-4206-9037-1285845fc7e2
 # ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
 # ╟─13351414-5f1b-4c0a-8e57-696227a67a7f
@@ -521,38 +495,3 @@ md"""
 # ╠═f53f27f6-eba1-4635-8a43-57e1ff7df98c
 # ╠═e549eea4-c6dc-4c73-bdbb-8a2731ef9905
 # ╠═22f0db08-d154-45e7-8019-424e3ca7383d
-# ╟─716fce5b-bb4a-4acb-b171-16800d890740
-# ╠═4d293e55-1af0-4304-8bf6-64f33b9fc9b4
-# ╠═5edd6e53-b983-45d6-8c91-62cdad350b85
-# ╠═92fea346-b687-47ed-807c-0c553eddff6c
-# ╠═70cdfc96-e5ba-482c-9aff-631f1b89c793
-# ╠═85c119f9-6031-4307-a97f-7a423d92fa82
-# ╠═3d3a0d65-b254-449a-9f66-da66e42157bc
-# ╟─fa9aa0a3-0ce4-4aff-bc5c-c7e0068b1426
-# ╠═75cbd2d9-66a3-4878-b635-d5b48034a159
-# ╠═b030272a-abe5-4bfd-bf19-c1ae5c8dc276
-# ╠═454a5cec-f2e3-450d-96af-625ed4215887
-# ╠═de62aa0e-4ee5-4629-8e8b-5e0a24d6dc6e
-# ╠═bd706862-a663-49d5-978b-425212943e56
-# ╠═ae3f1e96-9493-416f-90ff-16ee653e485d
-# ╠═c2d787ab-d66a-4f1f-a639-7901b7238954
-# ╠═f4686f28-8186-40b6-bf20-637581fcfe5f
-# ╠═f09e6416-2916-4ddd-8d6a-ddccadbb375a
-# ╠═081a3409-ba1e-4d9d-ba6b-898dd1c8e88a
-# ╠═3fc12446-e393-49de-a52e-37ba4a7c7217
-# ╠═3a11cb83-c694-4214-afac-25c9c769bfbb
-# ╠═be179ca3-803c-408c-b660-448e718a3682
-# ╠═9e8cda34-3396-4b55-bc94-17a75ec504de
-# ╠═073e7c09-2541-4208-bf08-79dca6e24edb
-# ╠═4e7d8bff-3115-4e66-9244-89f1d57fff09
-# ╠═8ff3f4dd-7e07-4d9c-8a0e-09e8c6e5a8a3
-# ╠═e208e9f6-2ffe-4620-b443-1224126dbad4
-# ╠═50fde87c-147c-4947-8419-748ff3d9ef5f
-# ╠═493c4220-b1a1-4297-bed5-762d43089f18
-# ╠═4cc0cc0d-bc7d-4900-b914-c6b4891d8e71
-# ╠═dacc5fe6-b131-407c-ba9b-125c18b40050
-# ╠═b5fbbeb5-f61b-42d0-89cb-6780a073a79d
-# ╟─b69b05fb-177e-4b17-9629-535125ff58ba
-# ╠═497cd785-66a0-4aff-a0a0-489132f54446
-# ╠═3802d6dd-431c-411b-bc3e-787b5fb7c94a
-# ╠═9c5837cb-a60c-45f1-b53e-045fa7f965ea

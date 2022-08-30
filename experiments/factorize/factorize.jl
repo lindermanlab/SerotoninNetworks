@@ -1,6 +1,8 @@
 # To run
 # julia factorize.jl CONFIG_MY_CONFIG
 
+# something odd is going on with the joint maps that I don't fully understand
+
 include("util.jl")
 include("config.jl")
 
@@ -51,7 +53,7 @@ function run(cfg)
     model_f = AllenFactorization(Xf, A, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf), weight=cfg.wa)
     model_b = TensorFactorization(Xb, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wb), Mb))
 
-    dims = [[1, 2], [1, 3, 4, 5]]  
+    dims = [[1, 2], [1, 3, 4, 5]]
     model = CollectiveFactorization([model_f, model_b], dims)
 
     # =====
@@ -101,24 +103,24 @@ end
 
 function main(cfg)
     errors = Float32[]
-    sparcity = Float32[]
+    sparsity = Float32[]
     # wrap in a main
     if typeof(cfg) <: Array
         # loop through each config and add values
         for config in cfg
             error, NMZ = run(config)
             push!(errors, error)
-            push!(sparcity, NMZ)
+            push!(sparsity, NMZ)
         end
     else
         error, NMZ = run(cfg)
         push!(errors, error)
-        push!(sparcity, NMZ)
+        push!(sparsity, NMZ)
     end
     println("TEST ERRORS")
     println(errors)
     println("SPARSITY")
-    println(sparcity)
+    println(sparsity)
 end 
 
 main(cfg)

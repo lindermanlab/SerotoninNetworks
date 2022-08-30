@@ -4,6 +4,16 @@
 using Markdown
 using InteractiveUtils
 
+# This Pluto notebook uses @bind for interactivity. When running this notebook outside of Pluto, the following 'mock version' of @bind gives bound variables a default value (instead of an error).
+macro bind(def, element)
+    quote
+        local iv = try Base.loaded_modules[Base.PkgId(Base.UUID("6e696c72-6542-2067-7265-42206c756150"), "AbstractPlutoDingetjes")].Bonds.initial_value catch; b -> missing; end
+        local el = $(esc(element))
+        global $(esc(def)) = Core.applicable(Base.get, el) ? Base.get(el) : iv(el)
+        el
+    end
+end
+
 # ╔═╡ 6a6e0124-cbf7-11ec-11e5-d1e8d2381360
 using Pkg; Pkg.activate("../../dev")
 
@@ -24,6 +34,9 @@ using LinearAlgebra
 
 # ╔═╡ 38cc281c-124a-44b6-b2da-007f050e60c2
 using SerotoninNetworks
+
+# ╔═╡ 0b3afa5b-c356-4cf8-b7a6-a22e4c03b2f1
+using PlutoUI
 
 # ╔═╡ 713c4727-64bb-4ee4-b94c-6d718aec6f46
 using Clustering
@@ -98,13 +111,30 @@ Now, we load in supervised representations from factor analysis, such as
 """
 
 # ╔═╡ 3cc03db1-bd3a-4b42-a17d-5f2682a4bdc2
-cfos_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson")[:θ][1];
+begin
+	_bson_cfos_factors = BSON.load("../../data/cfos_factor_results_best_cfos_low_k.bson");
+	cfos_factors = _bson_cfos_factors[:θ][1];
+	cfos_factors_H = _bson_cfos_factors[:θ][2]; #gives us the loadings on the 382533 live voxels
+	maxH = maximum(cfos_factors_H);
+end
 
 # ╔═╡ fc156336-3180-468c-8ac4-dc8d464b13c4
+# summed cfos intensities in different Allen regions
 cfos_regions = BSON.load("../../data/atlas_factors_89x95x80.bson")[:data];
 
+# ╔═╡ 65586322-46c2-45a4-a122-6c0df13623bd
+begin
+	_bson_allen_reg = BSON.load("../../data/cfos_factor_results_allen.bson");
+	allen_reg_factors = _bson_allen_reg[:θ][1];
+	allen_reg_factors_H = _bson_allen_reg[:θ][2]; #gives us the loadings on the 382533 live voxels
+	maxA = maximum(allen_reg_factors_H);
+end
+
 # ╔═╡ b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
-behavior_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson")[:θ][1];
+begin
+	_bson_behavior_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson");
+	behavior_factors = _bson_behavior_factors[:θ][1];
+end
 
 # ╔═╡ ad03c5b3-370c-4268-b54c-e8eacd387f87
 md"""
@@ -112,6 +142,80 @@ md"""
 
 Create visualizations of the different cfos factorizations so we see what they actually look like in brain space.
 """
+
+# ╔═╡ 334af0a9-d6a8-4c87-bbe7-11f07e3e4e32
+begin
+	DATAPATH = joinpath(@__DIR__, "../../data/");
+	FOS_DATA = joinpath(DATAPATH, "cfos_data.bson");
+	_bson_file = BSON.load(FOS_DATA);
+	Xall = _bson_file[:X];
+	LogXall = log.(1 .+ Xall);
+	dims = _bson_file[:dims];
+	maxX = maximum(LogXall);
+	alive_voxels = (sum(Xall, dims=1) .> 25)[1, :];
+end
+
+# ╔═╡ 1838d43d-fbcf-42e0-ada2-c491430a66a2
+#helper fxns to visualize data
+begin
+	function make_3d(vals)
+		return reshape(vals, dims...)
+	end
+	function promote_to_full(vals)
+		#helper fxn to take vectors with values only for alive voxels
+		# and send them to a full vector of voxel values
+		brain = zeros(prod(dims))
+		brain[alive_voxels] = vals
+		return brain
+	end
+	function mouse_coronal_brain_slices(mouse, y, data)
+		fig = Figure(resolution=(800, 800), fontsize=14)
+	
+		# Heatmap
+		axL = Axis(fig[1,1], aspect = 1)
+		hm = CairoMakie.heatmap!(axL, make_3d(data[mouse, :])[:, y, :], colorrange = (-maxX, maxX), colormap=:bluesreds)
+		axL.title = "Coronal Slice at y=$(round(y/maximum(dims[2]), digits=2))"
+	
+		# Colorbar
+		cb = Colorbar(fig[1, 2], hm, label="Log Cfos intensity")
+		
+		return fig
+	end
+	function factor_coronal_brain_slices(k, y, factors)
+		fig = Figure(resolution=(800, 800), fontsize=14)
+	
+		# Heatmap
+		axL = Axis(fig[1,1], aspect = 1)
+		hm = CairoMakie.heatmap!(axL, make_3d(promote_to_full(factors[:, k]))[:, y, :], colorrange = (-maxH, maxH), colormap=:bluesreds)
+		axL.title = "Coronal Slice at y=$(round(y/maximum(dims[2]), digits=2))"
+	
+		# Colorbar
+		cb = Colorbar(fig[1, 2], hm, label="Log Cfos intensity")
+		
+		return fig
+	end
+	function coronal_slices(y, mouse, data, k, factors)
+		f = Figure()
+		CairoMakie.heatmap(f[1,1], make_3d(data[mouse, :])[:, y, :], colorrange = (-maxX, maxX), colormap=:bluesreds)
+		CairoMakie.heatmap(f[1,2], make_3d(promote_to_full(factors[:, k]))[:, y, :], colorrange = (-maxH, maxH), colormap=:bluesreds)
+		f
+	end
+end
+
+# ╔═╡ 1b379848-f60c-4f4f-8d54-178b535a83c2
+md"Coronal Slice: $(@bind slice PlutoUI.Slider(1:dims[2]; show_value=true))"
+
+# ╔═╡ 4b991196-d25a-48ef-b387-e01ffe593b75
+md"Mouse: $(@bind m PlutoUI.Slider(1:168; show_value=true))"
+
+# ╔═╡ b6f86861-c816-4e84-83d6-681f67c13290
+md"Factor: $(@bind k PlutoUI.Slider(1:size(cfos_factors_H)[2]; show_value=true))"
+
+# ╔═╡ 78784246-613f-4b13-9706-947be23e4a8e
+coronal_slices(slice, m, LogXall, k, allen_reg_factors_H)
+
+# ╔═╡ d922f765-3bf2-42df-99bc-ba2f5ac7244a
+coronal_slices(slice, m, LogXall, k, cfos_factors_H)
 
 # ╔═╡ 5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
 md"""
@@ -122,6 +226,7 @@ Here we combine the behavior and factor data we have loaded in the previous two 
 
 # ╔═╡ a9d3c039-4755-4f84-b8ea-0d2721e48a49
 features = Dict(
+	:allen_reg_factors => allen_reg_factors,
 	:cfos_factors => cfos_factors,
 	:atlas_cfos_regions => cfos_regions,
 	:behavior => behavior_factors,
@@ -147,13 +252,13 @@ num_classes = length(unique(y))
 drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
 
 # ╔═╡ bd7c79c9-d3d7-40e9-89ef-8fc9fe7a46a3
-labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behavior , :cfos_factors, :atlas_cfos_regions]
+labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behavior , :cfos_factors, :atlas_cfos_regions, :allen_reg_factors]
 
 # ╔═╡ 88789312-e7bc-48e3-8157-7de09892e18f
 num_datasets = length(labels)
 
 # ╔═╡ 28b50ba8-7a9f-4290-8207-023b3357864b
-short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "cfos", "atlas"]
+short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "cfos", "ROI", "allen"]
 
 # ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 md"""
@@ -260,6 +365,8 @@ let
 end
 
 # ╔═╡ 4b5a1953-e054-4859-aebd-6f111133ecb2
+# ╠═╡ disabled = true
+#=╠═╡
 function make_confusion_plot()
 	fig = Figure(resolution=(600, 250), fontsize=10)
 	
@@ -293,12 +400,18 @@ function make_confusion_plot()
 	save("../../data/prediction/fig_confusion.png", fig)
 	return fig
 end
+  ╠═╡ =#
 
 # ╔═╡ ccbf93d7-cbd6-4b19-bce5-ed640740e5e7
+# ╠═╡ disabled = true
+#=╠═╡
 make_confusion_plot()
 # note that the blank row/column is presumably saline
+  ╠═╡ =#
 
 # ╔═╡ 09d38d7c-76ca-4be4-9553-fb74e8814edd
+# ╠═╡ disabled = true
+#=╠═╡
 md"""
 ## Feature Importance
 
@@ -306,8 +419,11 @@ What is going on in this section?
 
 get_feature_groups seems to involve some amount of hiearchical clustering...
 """
+  ╠═╡ =#
 
 # ╔═╡ 4ae3f63d-e3c2-4e78-82e1-5c504ea4f917
+# ╠═╡ disabled = true
+#=╠═╡
 function get_feature_groups(X; h=1.0)
 	Σ = stats.cor(X)
 	dendro = hclust(1 .- Σ, linkage=:complete)
@@ -315,8 +431,11 @@ function get_feature_groups(X; h=1.0)
 
 	return groups
 end
+  ╠═╡ =#
 
 # ╔═╡ e20f0b05-2a70-46cb-a057-9f18bd3d5d78
+# ╠═╡ disabled = true
+#=╠═╡
 begin
 	feature_importance = Dict()
 	
@@ -362,8 +481,11 @@ begin
 
 	"Feature importance computed"
 end
+  ╠═╡ =#
 
 # ╔═╡ a7119b44-707c-4f40-bf99-fb9d6e325013
+# ╠═╡ disabled = true
+#=╠═╡
 # Save feature weights
 begin
 	feature_groups = Dict{String, Any}()
@@ -386,8 +508,11 @@ begin
 	NPZ.npzwrite("../../data/prediction/feature_weights.npz", full_feature_weights)
 	"Feature importance saved"
 end
+  ╠═╡ =#
 
 # ╔═╡ b2d70afa-105f-48c9-9b98-efd2cac9c627
+# ╠═╡ disabled = true
+#=╠═╡
 let
 	k = "cfos_factors"
 	fig = Figure(resolution=(500, 400))
@@ -400,6 +525,7 @@ let
 	Colorbar(fig[1, 2], hm)
 	fig
 end
+  ╠═╡ =#
 
 # ╔═╡ ceb96c7c-3690-4eba-9022-cc215a593313
 md"""
@@ -407,9 +533,14 @@ md"""
 """
 
 # ╔═╡ f53f27f6-eba1-4635-8a43-57e1ff7df98c
+# ╠═╡ disabled = true
+#=╠═╡
 feature_correlation_dataset = :atlas_cfos_regions
+  ╠═╡ =#
 
 # ╔═╡ e549eea4-c6dc-4c73-bdbb-8a2731ef9905
+# ╠═╡ disabled = true
+#=╠═╡
 let
 	k = feature_correlation_dataset
 	
@@ -439,6 +570,7 @@ let
 	colsize!(fig.layout, 1, Aspect(1, 1.0))
 	fig
 end
+  ╠═╡ =#
 
 # ╔═╡ Cell order:
 # ╟─d74b7c91-d603-48af-b3a7-a5d298d4dab9
@@ -449,6 +581,7 @@ end
 # ╠═38cc281c-124a-44b6-b2da-007f050e60c2
 # ╠═385f5b84-cd21-435b-af9c-33676d4b5f70
 # ╠═7ae1f8e7-7ddd-4fcd-bf9c-acae1d7488f2
+# ╠═0b3afa5b-c356-4cf8-b7a6-a22e4c03b2f1
 # ╠═a69f987f-eaaa-4d6d-a1fe-5810d7e32817
 # ╠═13ff6a6f-4a4c-4bb6-b1d0-49ecc6a04e5a
 # ╠═1d5f6399-15a4-42ef-9207-1f8cab07290b
@@ -466,8 +599,16 @@ end
 # ╟─96b3798a-15fb-4a76-ba9c-ae2d67ef8156
 # ╠═3cc03db1-bd3a-4b42-a17d-5f2682a4bdc2
 # ╠═fc156336-3180-468c-8ac4-dc8d464b13c4
+# ╠═65586322-46c2-45a4-a122-6c0df13623bd
 # ╠═b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
 # ╟─ad03c5b3-370c-4268-b54c-e8eacd387f87
+# ╠═334af0a9-d6a8-4c87-bbe7-11f07e3e4e32
+# ╠═1838d43d-fbcf-42e0-ada2-c491430a66a2
+# ╟─1b379848-f60c-4f4f-8d54-178b535a83c2
+# ╟─4b991196-d25a-48ef-b387-e01ffe593b75
+# ╟─b6f86861-c816-4e84-83d6-681f67c13290
+# ╠═78784246-613f-4b13-9706-947be23e4a8e
+# ╠═d922f765-3bf2-42df-99bc-ba2f5ac7244a
 # ╟─5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
 # ╠═a9d3c039-4755-4f84-b8ea-0d2721e48a49
 # ╠═a5c515f7-5273-4f31-af95-9a38302aaee4

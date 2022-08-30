@@ -78,10 +78,8 @@ mice = make_mice(
 num_mice = length(mice)
 
 # ╔═╡ 9bb13e62-1636-4012-8303-2cf15f50332d
+# y are the drug ids for the 168 mice
 y = [m.drug for m in mice]
-
-# ╔═╡ c6cc25f4-d2f7-4fbe-a393-ec731d2730db
-length(y)
 
 # ╔═╡ 58a495d3-e253-4eef-9f71-0959bae803bc
 datadir(f) = joinpath("../../data/", f)
@@ -103,10 +101,17 @@ Now, we load in supervised representations from factor analysis, such as
 cfos_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson")[:θ][1];
 
 # ╔═╡ fc156336-3180-468c-8ac4-dc8d464b13c4
-cfos_regions = BSON.load("../../data/atlas_factors_89x95x80.bson")[:data]
+cfos_regions = BSON.load("../../data/atlas_factors_89x95x80.bson")[:data];
 
 # ╔═╡ b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
 behavior_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson")[:θ][1];
+
+# ╔═╡ ad03c5b3-370c-4268-b54c-e8eacd387f87
+md"""
+### Visualizing Factor Data
+
+Create visualizations of the different cfos factorizations so we see what they actually look like in brain space.
+"""
 
 # ╔═╡ 5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
 md"""
@@ -152,10 +157,15 @@ short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "cfos", "atlas"]
 
 # ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 md"""
-## Score Datasets
+## Train Logistic Regressions
+
+We now train logistic regressions to predict drug types from the different unsupervised representations. 
 """
 
 # ╔═╡ a667f215-a073-4874-886d-ae04447ae749
+# results is a dictionary of many logistic regression parameters
+# is this trained on the entire dataset???
+# why would we be choosing get_best_score from here...?
 begin
 	results = Dict()
 	for (k, X) in features
@@ -170,25 +180,14 @@ function get_best_score(scores)
 	return best_model, avg_scores[best_model]
 end
 
-# ╔═╡ 88bb0010-1d00-41e7-9e68-9c3f51ec5c75
-md"""
-## Confusion Matrices
-"""
-
-# ╔═╡ d0a3c0ce-55b9-4206-9037-1285845fc7e2
-get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
-
-# ╔═╡ e2c18683-f925-463b-94b8-89dc51afb4b2
-labels[2]
-
-# ╔═╡ 8af98554-3627-4b43-b30c-6d8bd1c5a0ae
-vcat(1:1:9, 10:10:100)
-
-# ╔═╡ f91b8212-bc00-4413-9a7d-407b95a0780a
+# ╔═╡ 76e603eb-9305-4e9c-812c-8700903f8f0b
 VALIDATION_FOLDS = 101:105
 
 # ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
 test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
+
+# ╔═╡ d0a3c0ce-55b9-4206-9037-1285845fc7e2
+get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
 
 # ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
 begin
@@ -196,6 +195,7 @@ begin
 	for (k, X) in features
 		θ = get_best_model(results[k])
 
+		# C will ultimately be the confusion matrix
 		C = zeros(num_classes, num_classes, length(test_folds))
 		for (j, (train, test)) in enumerate(test_folds)
 			tools.fit!(θ, X[train, :], y[train])
@@ -212,6 +212,7 @@ begin
 		acc = diag(C_avg)
 		acc_all = [stats.mean(diag(C[:, :, z])) for z in 1:size(C, 3)]
 
+		# confusion is a dictionary that saves the average accuracy of a classifier
 		confusion[k] = (C=C_avg, group_acc=acc, C_all=C, avg_acc=acc_all)
 	end
 
@@ -230,9 +231,6 @@ begin
 
 	"Confusion matrices saved"
 end
-
-# ╔═╡ de50071f-54a0-406e-83b8-15b7259a34f0
-stats.median(confusion[labels[2]].avg_acc)
 
 # ╔═╡ 14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
 let
@@ -296,23 +294,20 @@ function make_confusion_plot()
 	return fig
 end
 
-# ╔═╡ fb40f084-63de-4847-b7a8-184f600d319f
+# ╔═╡ ccbf93d7-cbd6-4b19-bce5-ed640740e5e7
 make_confusion_plot()
+# note that the blank row/column is presumably saline
 
 # ╔═╡ 09d38d7c-76ca-4be4-9553-fb74e8814edd
 md"""
 ## Feature Importance
+
+What is going on in this section?
+
+get_feature_groups seems to involve some amount of hiearchical clustering...
 """
 
-# ╔═╡ ceb96c7c-3690-4eba-9022-cc215a593313
-md"""
-## Feature Correlations
-"""
-
-# ╔═╡ f53f27f6-eba1-4635-8a43-57e1ff7df98c
-feature_correlation_dataset = :atlas_cfos_regions
-
-# ╔═╡ 22f0db08-d154-45e7-8019-424e3ca7383d
+# ╔═╡ 4ae3f63d-e3c2-4e78-82e1-5c504ea4f917
 function get_feature_groups(X; h=1.0)
 	Σ = stats.cor(X)
 	dendro = hclust(1 .- Σ, linkage=:complete)
@@ -406,6 +401,14 @@ let
 	fig
 end
 
+# ╔═╡ ceb96c7c-3690-4eba-9022-cc215a593313
+md"""
+## Feature Correlations
+"""
+
+# ╔═╡ f53f27f6-eba1-4635-8a43-57e1ff7df98c
+feature_correlation_dataset = :atlas_cfos_regions
+
 # ╔═╡ e549eea4-c6dc-4c73-bdbb-8a2731ef9905
 let
 	k = feature_correlation_dataset
@@ -458,13 +461,13 @@ end
 # ╠═f50f16b8-6243-4cfa-bdf2-52a44d958e40
 # ╠═aa7cad5b-4f46-4e3b-b7d5-8812a1790a68
 # ╠═9bb13e62-1636-4012-8303-2cf15f50332d
-# ╠═c6cc25f4-d2f7-4fbe-a393-ec731d2730db
 # ╠═58a495d3-e253-4eef-9f71-0959bae803bc
 # ╠═53399b16-647e-49e0-96a8-42a9a649e7ad
 # ╟─96b3798a-15fb-4a76-ba9c-ae2d67ef8156
 # ╠═3cc03db1-bd3a-4b42-a17d-5f2682a4bdc2
 # ╠═fc156336-3180-468c-8ac4-dc8d464b13c4
 # ╠═b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
+# ╟─ad03c5b3-370c-4268-b54c-e8eacd387f87
 # ╟─5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
 # ╠═a9d3c039-4755-4f84-b8ea-0d2721e48a49
 # ╠═a5c515f7-5273-4f31-af95-9a38302aaee4
@@ -474,24 +477,20 @@ end
 # ╠═28b50ba8-7a9f-4290-8207-023b3357864b
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 # ╠═a667f215-a073-4874-886d-ae04447ae749
-# ╟─e2969ff4-d52f-41f1-b58d-7f44c1691ed0
-# ╟─88bb0010-1d00-41e7-9e68-9c3f51ec5c75
+# ╠═e2969ff4-d52f-41f1-b58d-7f44c1691ed0
+# ╠═76e603eb-9305-4e9c-812c-8700903f8f0b
 # ╠═d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
 # ╠═d0a3c0ce-55b9-4206-9037-1285845fc7e2
 # ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
-# ╟─13351414-5f1b-4c0a-8e57-696227a67a7f
-# ╠═de50071f-54a0-406e-83b8-15b7259a34f0
-# ╠═e2c18683-f925-463b-94b8-89dc51afb4b2
-# ╠═8af98554-3627-4b43-b30c-6d8bd1c5a0ae
-# ╠═f91b8212-bc00-4413-9a7d-407b95a0780a
+# ╠═13351414-5f1b-4c0a-8e57-696227a67a7f
 # ╠═14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
-# ╠═fb40f084-63de-4847-b7a8-184f600d319f
 # ╠═4b5a1953-e054-4859-aebd-6f111133ecb2
-# ╟─09d38d7c-76ca-4be4-9553-fb74e8814edd
+# ╠═ccbf93d7-cbd6-4b19-bce5-ed640740e5e7
+# ╠═09d38d7c-76ca-4be4-9553-fb74e8814edd
+# ╠═4ae3f63d-e3c2-4e78-82e1-5c504ea4f917
 # ╠═e20f0b05-2a70-46cb-a057-9f18bd3d5d78
 # ╠═a7119b44-707c-4f40-bf99-fb9d6e325013
 # ╠═b2d70afa-105f-48c9-9b98-efd2cac9c627
 # ╟─ceb96c7c-3690-4eba-9022-cc215a593313
 # ╠═f53f27f6-eba1-4635-8a43-57e1ff7df98c
 # ╠═e549eea4-c6dc-4c73-bdbb-8a2731ef9905
-# ╠═22f0db08-d154-45e7-8019-424e3ca7383d

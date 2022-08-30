@@ -193,7 +193,6 @@ CONFIG_ALLEN = make_config(
     wb = 0,
     wa = 1f2, #how much weight to put on the allen factorization
     K = 10,
-    num_iters = 3,
-    #num_iters =  250,
+    num_iters =  250,
     opt = ADAM(1f-1),
 )

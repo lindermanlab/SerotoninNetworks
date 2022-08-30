@@ -196,7 +196,7 @@ PLUTO_MANIFEST_TOML_CONTENTS = """
 
 julia_version = "1.8.0"
 manifest_format = "2.0"
-project_hash = "b415678e4833979d03d8616b8b361569d7340076"
+project_hash = "7096d28345eef9b7a55ac26e2c7bc482fa81dea6"
 
 [[deps.AbstractFFTs]]
 deps = ["ChainRulesCore", "LinearAlgebra"]

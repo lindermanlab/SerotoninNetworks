@@ -211,11 +211,20 @@ md"Mouse: $(@bind m PlutoUI.Slider(1:168; show_value=true))"
 # ╔═╡ b6f86861-c816-4e84-83d6-681f67c13290
 md"Factor: $(@bind k PlutoUI.Slider(1:size(cfos_factors_H)[2]; show_value=true))"
 
-# ╔═╡ 78784246-613f-4b13-9706-947be23e4a8e
-coronal_slices(slice, m, LogXall, k, allen_reg_factors_H)
-
-# ╔═╡ d922f765-3bf2-42df-99bc-ba2f5ac7244a
+# ╔═╡ 5b0d5277-6b79-4ae5-a2c1-d42cd6d11ce2
 coronal_slices(slice, m, LogXall, k, cfos_factors_H)
+
+# ╔═╡ 545213fd-292b-4714-b434-16b7cd6f9f06
+md"Coronal Slice: $(@bind slice2 PlutoUI.Slider(1:dims[2]; show_value=true))"
+
+# ╔═╡ 250952e6-c716-44c8-82e1-16643bdc85f2
+md"Mouse: $(@bind m2 PlutoUI.Slider(1:168; show_value=true))"
+
+# ╔═╡ c0ce3a88-c9df-4e11-8584-bef7a8a73919
+md"Factor: $(@bind k2 PlutoUI.Slider(1:size(cfos_factors_H)[2]; show_value=true))"
+
+# ╔═╡ 78784246-613f-4b13-9706-947be23e4a8e
+coronal_slices(slice2, m2, LogXall, k2, allen_reg_factors_H)
 
 # ╔═╡ 5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
 md"""
@@ -268,6 +277,8 @@ We now train logistic regressions to predict drug types from the different unsup
 """
 
 # ╔═╡ a667f215-a073-4874-886d-ae04447ae749
+# ╠═╡ disabled = true
+#=╠═╡
 # results is a dictionary of many logistic regression parameters
 # is this trained on the entire dataset???
 # why would we be choosing get_best_score from here...?
@@ -277,24 +288,36 @@ begin
 		results[k] = tools.train_classifier(X, y)
 	end
 end
+  ╠═╡ =#
 
 # ╔═╡ e2969ff4-d52f-41f1-b58d-7f44c1691ed0
+# ╠═╡ disabled = true
+#=╠═╡
 function get_best_score(scores)
 	avg_scores = StatsBase.mean(scores, dims=2)[:]
 	best_model = argmax(avg_scores)
 	return best_model, avg_scores[best_model]
 end
+  ╠═╡ =#
 
 # ╔═╡ 76e603eb-9305-4e9c-812c-8700903f8f0b
+# ╠═╡ disabled = true
+#=╠═╡
 VALIDATION_FOLDS = 101:105
+  ╠═╡ =#
 
 # ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+#=╠═╡
 test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
+  ╠═╡ =#
 
 # ╔═╡ d0a3c0ce-55b9-4206-9037-1285845fc7e2
+#=╠═╡
 get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
+  ╠═╡ =#
 
 # ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
+#=╠═╡
 begin
 	confusion = Dict()
 	for (k, X) in features
@@ -323,8 +346,10 @@ begin
 
 	"Confusion matrices computed"
 end
+  ╠═╡ =#
 
 # ╔═╡ 13351414-5f1b-4c0a-8e57-696227a67a7f
+#=╠═╡
 begin
 	mkpath("../../data/prediction/confusion/")
 	for (k, c) in confusion
@@ -336,8 +361,25 @@ begin
 
 	"Confusion matrices saved"
 end
+  ╠═╡ =#
+
+# ╔═╡ 56ea3234-b14c-4722-8999-c3c583b05c6f
+#=╠═╡
+StatsBase.genmean(confusion[:cfos_factors].avg_acc, 1)
+  ╠═╡ =#
+
+# ╔═╡ 9b6c19ce-75ae-442a-9419-0b350ae8db9c
+#=╠═╡
+StatsBase.genmean(confusion[:atlas_cfos_regions].avg_acc, 1)
+  ╠═╡ =#
+
+# ╔═╡ 6e0aa06d-760a-462c-b1f7-179181900cef
+#=╠═╡
+StatsBase.genmean(confusion[:allen_reg_factors].avg_acc, 1)
+  ╠═╡ =#
 
 # ╔═╡ 14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
+#=╠═╡
 let
 	n_trials = length(confusion[labels[1]][4])
 
@@ -363,6 +405,7 @@ let
 	save("../../data/prediction/fig_accuracy.png", fig)
 	fig
 end
+  ╠═╡ =#
 
 # ╔═╡ 4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╠═╡ disabled = true
@@ -607,8 +650,11 @@ end
 # ╟─1b379848-f60c-4f4f-8d54-178b535a83c2
 # ╟─4b991196-d25a-48ef-b387-e01ffe593b75
 # ╟─b6f86861-c816-4e84-83d6-681f67c13290
+# ╠═5b0d5277-6b79-4ae5-a2c1-d42cd6d11ce2
+# ╟─545213fd-292b-4714-b434-16b7cd6f9f06
+# ╟─250952e6-c716-44c8-82e1-16643bdc85f2
+# ╟─c0ce3a88-c9df-4e11-8584-bef7a8a73919
 # ╠═78784246-613f-4b13-9706-947be23e4a8e
-# ╠═d922f765-3bf2-42df-99bc-ba2f5ac7244a
 # ╟─5c85453f-62cc-4800-9cb3-5bddd6a9d1c3
 # ╠═a9d3c039-4755-4f84-b8ea-0d2721e48a49
 # ╠═a5c515f7-5273-4f31-af95-9a38302aaee4
@@ -624,6 +670,9 @@ end
 # ╠═d0a3c0ce-55b9-4206-9037-1285845fc7e2
 # ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
 # ╠═13351414-5f1b-4c0a-8e57-696227a67a7f
+# ╠═56ea3234-b14c-4722-8999-c3c583b05c6f
+# ╠═9b6c19ce-75ae-442a-9419-0b350ae8db9c
+# ╠═6e0aa06d-760a-462c-b1f7-179181900cef
 # ╠═14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
 # ╠═4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╠═ccbf93d7-cbd6-4b19-bce5-ed640740e5e7

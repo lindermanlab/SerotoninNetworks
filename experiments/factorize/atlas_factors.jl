@@ -42,7 +42,10 @@ using FileIO
 using ScikitLearn
 
 # ╔═╡ 444da615-0dfd-4bca-b067-6aeddcedf3b0
+# ╠═╡ disabled = true
+#=╠═╡
 using DelimitedFiles
+  ╠═╡ =#
 
 # ╔═╡ 3c1a17ed-a5c9-4682-a3ae-3e0925a092f9
 using Random
@@ -91,20 +94,29 @@ md"""
 
 # ╔═╡ fbc174d2-6825-4114-a78f-eabadb7b9906
 begin
-	_atlas = load(ATLAS_PATH).data[1:DOWN:end, 1:DOWN:end, 1:DOWN:end]
-	_atlas = Int.(_atlas)
+	_atlas = load(ATLAS_PATH).data[1:DOWN:end, 1:DOWN:end, 1:DOWN:end];
+	_atlas = Int.(_atlas);
 end
 
 # ╔═╡ bd0ffca8-4166-4d13-b86f-e8a36f5f8ddf
+# ╠═╡ disabled = true
+#=╠═╡
 #exporting region_ids_for_voxels as .bson
 bson(joinpath(DATAPATH, "atlas_89x95x80.bson"), atlas=_atlas)
+  ╠═╡ =#
 
 # ╔═╡ b08ab67a-3872-47ac-b94e-8332e545fa62
+# ╠═╡ disabled = true
+#=╠═╡
 #flattening the atlas to write to a csv
 region_ids_for_voxels = reshape(_atlas, 1,:)
+  ╠═╡ =#
 
 # ╔═╡ b5d065c0-f0d7-4e1c-9f96-2e25293da419
+# ╠═╡ disabled = true
+#=╠═╡
 writedlm(joinpath(DATAPATH, "flat_atlas_89x95x80.csv"), region_ids_for_voxels, ',')
+  ╠═╡ =#
 
 # ╔═╡ 7cbc9d20-db40-4430-8629-d9518034cf19
 brain_regions = unique(_atlas)
@@ -117,43 +129,6 @@ brain_map = Dict(k => i for (i, k) in enumerate(brain_regions))
 
 # ╔═╡ 0187fb1c-bdda-43f1-bfcd-c2ce8b284608
 atlas = [brain_map[z] for z in _atlas];
-
-# ╔═╡ e7a154ca-af3a-47d8-a23b-e6c373ecd874
-# atlas_mask = zeros((90,95,80))
-
-# ╔═╡ ab7b4909-f5d1-4522-a24c-9395e2114654
-# fives = zeros((5,5,5))
-
-# ╔═╡ fe53bea2-bcb1-4a35-a696-41d20430096d
-# begin
-# 	for i in range(1, 18)
-# 		for j in range(1, 19)
-# 			for k in range(1,16)
-# 				id = atlas[i,j,k]
-# 				filler = fill(id, (5,5,5))
-# 				atlas_mask[(1+(i-1)*5): i*5, (1+(j-1)*5): j*5, (1+(k-1)*5): k*5] = filler
-	
-# 			end
-# 		end
-# 	end
-# end
-
-
-
-# ╔═╡ 52f53d89-da8f-4d2d-9165-865f982a2e09
-# mean(atlas_mask)
-
-# ╔═╡ 4132a825-63e1-4d7f-b78d-16a729419a1b
-# maximum(atlas_mask)
-
-# ╔═╡ 5850b48d-e2a9-4dce-8281-fe6930b64081
-# minimum(atlas_mask)
-
-# ╔═╡ 14f68a16-46cc-4254-a904-01553bde70b1
-# atlas_mask
-
-# ╔═╡ 525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
-# size(atlas_mask)
 
 # ╔═╡ 9a8f9451-fd00-4d84-a30c-70120906e9d0
 md"""
@@ -190,13 +165,6 @@ md"""
 ## Create Regions
 """
 
-# ╔═╡ daee5969-2162-4d14-a12d-ae4541d212e6
-# for region in range(1,211)
-# 	for mouse in range(1,168)
-		
-# 	end
-# end
-
 # ╔═╡ 199b41d6-e732-48a0-83ee-dbe4fa090bc5
 # x y z intensity atlas in
 begin
@@ -215,7 +183,10 @@ begin
 end
 
 # ╔═╡ 0812449c-d2c7-4dfe-80c2-0df8cd92be52
+# ╠═╡ disabled = true
+#=╠═╡
 bson(joinpath(DATAPATH, "atlas_factors_89x95x80.bson"), Dict(:data=>mouse_atlas_act))
+  ╠═╡ =#
 
 # ╔═╡ 17f0d678-64c8-408c-a6fa-485959b6fcb5
 md"mouse: $(@bind mouse PlutoUI.Slider(1:168; show_value=true))"
@@ -1675,14 +1646,6 @@ version = "3.5.0+0"
 # ╠═1d62dee3-d6a0-4fbc-b50a-d835c2ed8a1d
 # ╠═cb7f1a4b-8065-4b28-b443-ea36b7f825b6
 # ╠═0187fb1c-bdda-43f1-bfcd-c2ce8b284608
-# ╠═e7a154ca-af3a-47d8-a23b-e6c373ecd874
-# ╠═ab7b4909-f5d1-4522-a24c-9395e2114654
-# ╠═fe53bea2-bcb1-4a35-a696-41d20430096d
-# ╠═52f53d89-da8f-4d2d-9165-865f982a2e09
-# ╠═4132a825-63e1-4d7f-b78d-16a729419a1b
-# ╠═5850b48d-e2a9-4dce-8281-fe6930b64081
-# ╠═14f68a16-46cc-4254-a904-01553bde70b1
-# ╠═525a2aa2-6c4c-419d-99fb-1fe9d0f4dd74
 # ╟─9a8f9451-fd00-4d84-a30c-70120906e9d0
 # ╠═e10bc963-023d-4340-b892-4e44a07e2b33
 # ╠═503e7334-81df-423b-bacf-6af6ced5bb31
@@ -1694,7 +1657,6 @@ version = "3.5.0+0"
 # ╠═00ae330d-d572-4af3-942f-935a012ad2c1
 # ╠═6ffbccdd-4764-4b45-b1f3-8ca288ea9a32
 # ╟─94ce409c-89b1-4260-936e-8e29cc1cdcea
-# ╠═daee5969-2162-4d14-a12d-ae4541d212e6
 # ╠═199b41d6-e732-48a0-83ee-dbe4fa090bc5
 # ╠═0812449c-d2c7-4dfe-80c2-0df8cd92be52
 # ╟─17f0d678-64c8-408c-a6fa-485959b6fcb5

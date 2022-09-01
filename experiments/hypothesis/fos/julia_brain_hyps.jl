@@ -34,7 +34,21 @@ end
 begin
 	DATAPATH = joinpath(@__DIR__, "../../../data/")
 	FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
-	_bson_file = BSON.load(FOS_DATA)
+	ATLAS_PATH = joinpath(DATAPATH, "25um_ABA_annotations.nrrd")
+	# the original voxelization has dimensions 354x378x320
+	# but we will downsample by a factor of 4 in each dimension
+	DOWN = 4
+	_bson_file = BSON.load(FOS_DATA);
+end
+
+# ╔═╡ b37899f0-822c-4b40-adeb-d4b41a622cc6
+begin
+	_atlas = load(ATLAS_PATH).data[1:DOWN:end, 1:DOWN:end, 1:DOWN:end]
+	_atlas = Int.(_atlas)
+	brain_regions = unique(_atlas)
+	NUM_REGIONS = length(brain_regions)
+	brain_map = Dict(k => i for (i, k) in enumerate(brain_regions))
+	atlas = [brain_map[z] for z in _atlas];
 end
 
 # ╔═╡ b20f44fc-d398-44cb-b349-28233592ac84
@@ -127,8 +141,13 @@ md"Coronal Slice: $(@bind yf PlutoUI.Slider(1:dims[2]; show_value=true))"
 # ╔═╡ 799f9c86-91fc-4847-9aa1-fa6ccdc46ff3
 coronal_brain_slices(d,yf, sign_log_pvals)
 
+# ╔═╡ e2226981-2d54-49a0-b38c-02fbfbaefc2e
+#labels for the different drug classes
+# () means antagonist
+drug_labels = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", "S"]
+
 # ╔═╡ 8ef79a5e-71ad-49e1-9700-02659fc8b599
-md"Drug: $(@bind d3 PlutoUI.Slider(1:9; show_value=true))"
+md"Drug: $(@bind d_name PlutoUI.Slider(drug_labels; show_value=true))"
 
 # ╔═╡ 7d60bb71-58f0-4d92-b71a-491b55f47071
 md"X position: $(@bind x3 PlutoUI.Slider(1:dims[1]; show_value=true))"
@@ -144,6 +163,7 @@ md"BH: $(@bind bh PlutoUI.Slider(0:1; show_value=true))"
 
 # ╔═╡ bb98a2f4-133b-459a-859f-8231e5be6d20
 begin
+	d3 = findfirst(isequal(d_name), drug_labels)
 	f = Figure()
 	# ax1 = Axis(f[1,1])
 	# ax2 = Axis(f[1,2])
@@ -163,6 +183,35 @@ end
 #TODO
 #would be nice if we could move through the animation using up and down arrows instead of moving between the two
 # try Wilcoxon
+
+# ╔═╡ 4f87759b-8cbf-43a7-8bfa-ebc9112525fc
+# turn right side up
+# should we see any signal in the ventricles??
+# remove the noise before signal decomp
+
+# ╔═╡ a795efd6-94ad-4970-922e-2ad86ed887ea
+md"Drug: $(@bind d_name2 PlutoUI.Slider(drug_labels; show_value=true))"
+
+# ╔═╡ 08d8f8c2-b508-4413-a937-96874c0077e0
+md"Y position: $(@bind y4 PlutoUI.Slider(1:dims[3]; show_value=true))"
+
+# ╔═╡ 85124392-50f8-4e6e-9de1-adc085bd7181
+md"BH: $(@bind bh2 PlutoUI.Slider(0:1; show_value=true))"
+
+# ╔═╡ ee460026-a592-4689-b1d2-0d6bc9e1a689
+let
+	d = findfirst(isequal(d_name2), drug_labels)
+	y = y4
+	bh = bh2
+	f = Figure()
+	if bh == 1
+		CairoMakie.heatmap(f[1,1], make_3d(bh_sign_log_pvals[d, :])[:, y, :], colorrange = (-40, 40), colormap=:bluesreds)
+	else
+		CairoMakie.heatmap(f[1,1], make_3d(sign_log_pvals[d, :])[:, y, :], colorrange = (-40, 40), colormap=:bluesreds, aspect = 1)
+	end
+	CairoMakie.heatmap(f[1,2], atlas[:, y, :], colorrange = (1, NUM_REGIONS), colormap=:bluesreds, aspect = 1)
+	f
+end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
@@ -1709,6 +1758,7 @@ version = "1.4.1+0"
 # ╔═╡ Cell order:
 # ╠═8527d4b0-e6b2-11ec-00f9-49f4f9dd68bd
 # ╠═008d259b-0317-4327-b533-aefd5766684c
+# ╠═b37899f0-822c-4b40-adeb-d4b41a622cc6
 # ╠═b20f44fc-d398-44cb-b349-28233592ac84
 # ╠═f4687eea-cd13-40aa-b2fe-d1e35636062f
 # ╠═d529232b-87c2-484c-b2e3-9a87cd6dfe05
@@ -1718,6 +1768,7 @@ version = "1.4.1+0"
 # ╠═bd86dd13-94c0-4ac1-87a6-c11cffcf7b0d
 # ╠═e958e1af-b7e8-47e8-8c11-40693db9cbd6
 # ╠═799f9c86-91fc-4847-9aa1-fa6ccdc46ff3
+# ╟─e2226981-2d54-49a0-b38c-02fbfbaefc2e
 # ╟─8ef79a5e-71ad-49e1-9700-02659fc8b599
 # ╟─7d60bb71-58f0-4d92-b71a-491b55f47071
 # ╟─15acad2f-c917-48c9-8591-cc92bb3ce7fc
@@ -1725,5 +1776,10 @@ version = "1.4.1+0"
 # ╟─c6fae548-c855-41f3-9ab9-d9ae952dd184
 # ╠═bb98a2f4-133b-459a-859f-8231e5be6d20
 # ╠═6a164152-f573-4c28-82a7-51dd11734338
+# ╠═4f87759b-8cbf-43a7-8bfa-ebc9112525fc
+# ╟─a795efd6-94ad-4970-922e-2ad86ed887ea
+# ╟─08d8f8c2-b508-4413-a937-96874c0077e0
+# ╟─85124392-50f8-4e6e-9de1-adc085bd7181
+# ╠═ee460026-a592-4689-b1d2-0d6bc9e1a689
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

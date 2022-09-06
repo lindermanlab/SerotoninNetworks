@@ -118,15 +118,6 @@ begin
 	maxH = maximum(cfos_factors_H);
 end
 
-# ╔═╡ 845f68ea-00fd-4ae8-bacb-527cadf03c1f
-sum(cfos_factors_H .== 0)
-
-# ╔═╡ 993108dd-f9bf-4287-bee6-33a984b1459f
-
-
-# ╔═╡ ce7626c4-f211-4d86-a7c5-6c96165d3a99
-
-
 # ╔═╡ ed7259fb-a394-49c8-ab7f-9ceb8cd89895
 begin
 	_bson_cfos_factors_10 = BSON.load("../../data/cfos_factor_results_best_cfos_k_10.bson");
@@ -630,9 +621,6 @@ end
 # ╠═53399b16-647e-49e0-96a8-42a9a649e7ad
 # ╟─96b3798a-15fb-4a76-ba9c-ae2d67ef8156
 # ╠═3cc03db1-bd3a-4b42-a17d-5f2682a4bdc2
-# ╠═845f68ea-00fd-4ae8-bacb-527cadf03c1f
-# ╠═993108dd-f9bf-4287-bee6-33a984b1459f
-# ╠═ce7626c4-f211-4d86-a7c5-6c96165d3a99
 # ╠═ed7259fb-a394-49c8-ab7f-9ceb8cd89895
 # ╠═fc156336-3180-468c-8ac4-dc8d464b13c4
 # ╠═65586322-46c2-45a4-a122-6c0df13623bd

@@ -50,7 +50,6 @@ CONFIG_BRAIN_SPARSE = make_config(
     λ1 = (0, 10f0, 10f0, 0, 0),
     λ2 = (1f2, 0, 0, 0, 0),
 )
-K = 30,
 
 CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
     name = "joint_brain_sparse_simplex",
@@ -124,7 +123,18 @@ CONFIG_BEHAVIOR = [ make_config(
 
 ) for (ind, (λ, seed, k)) in enumerate(_behavior_params)]
 
-
+CONFIG_TEST = make_config(
+    flatten = true,
+    name = "test",
+    id = "10",
+   constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 10f0, 0, 0),
+    λ2 = (1f2, 0, 0, 0, 0),
+    wb = 0,
+    K = 10,
+    num_iters =  3,
+    opt = ADAM(1f-1),
+)
 
 CONFIG_OPT_CFOS_10 = make_config(
     flatten = true,

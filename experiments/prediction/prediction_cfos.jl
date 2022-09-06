@@ -118,6 +118,23 @@ begin
 	maxH = maximum(cfos_factors_H);
 end
 
+# ╔═╡ 845f68ea-00fd-4ae8-bacb-527cadf03c1f
+sum(cfos_factors_H .== 0)
+
+# ╔═╡ 993108dd-f9bf-4287-bee6-33a984b1459f
+
+
+# ╔═╡ ce7626c4-f211-4d86-a7c5-6c96165d3a99
+
+
+# ╔═╡ ed7259fb-a394-49c8-ab7f-9ceb8cd89895
+begin
+	_bson_cfos_factors_10 = BSON.load("../../data/cfos_factor_results_best_cfos_k_10.bson");
+	_bson_cfos_factors_30 = BSON.load("../../data/cfos_factor_results_best_cfos_k_30.bson");
+	W_k_10 = _bson_cfos_factors_10[:θ][1];
+	W_k_30 = _bson_cfos_factors_30[:θ][1];
+end
+
 # ╔═╡ fc156336-3180-468c-8ac4-dc8d464b13c4
 # summed cfos intensities in different Allen regions
 cfos_regions = BSON.load("../../data/atlas_factors_89x95x80.bson")[:data];
@@ -132,8 +149,14 @@ end
 
 # ╔═╡ b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
 begin
-	_bson_behavior_factors = BSON.load("../../data/cfos_factor_results_best_low_k.bson");
+	_bson_behavior_factors = BSON.load("../../data/behavior_factor_results_best_low_k.bson");
 	behavior_factors = _bson_behavior_factors[:θ][1];
+end
+
+# ╔═╡ a0aa355b-f672-4a72-b91d-6cd4f192a52a
+begin
+	_bson_old_cfos_factors = BSON.load("../../data/cfos_factor_results_old.bson");
+	W_old_cfos = _bson_old_cfos_factors[:θ][1];
 end
 
 # ╔═╡ ad03c5b3-370c-4268-b54c-e8eacd387f87
@@ -154,6 +177,9 @@ begin
 	maxX = maximum(LogXall);
 	alive_voxels = (sum(Xall, dims=1) .> 25)[1, :];
 end
+
+# ╔═╡ fba94658-f9b5-4d30-8d21-e70379711ddc
+size(LogXall)
 
 # ╔═╡ 1838d43d-fbcf-42e0-ada2-c491430a66a2
 #helper fxns to visualize data
@@ -237,6 +263,9 @@ Here we combine the behavior and factor data we have loaded in the previous two 
 features = Dict(
 	:allen_reg_factors => allen_reg_factors,
 	:cfos_factors => cfos_factors,
+	:cfos_factors_k_10 => W_k_10,
+	:cfos_factors_k_30 => W_k_30,
+	:cfos_factors_old => W_old_cfos,
 	:atlas_cfos_regions => cfos_regions,
 	:behavior => behavior_factors,
 	:position => make_data_matrix(m -> normalized_bincount(m.position, NUM_POS)),
@@ -261,13 +290,13 @@ num_classes = length(unique(y))
 drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
 
 # ╔═╡ bd7c79c9-d3d7-40e9-89ef-8fc9fe7a46a3
-labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behavior , :cfos_factors, :atlas_cfos_regions, :allen_reg_factors]
+labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behavior , :atlas_cfos_regions, :allen_reg_factors, :cfos_factors_k_10, :cfos_factors_k_30, :cfos_factors_old]
 
 # ╔═╡ 88789312-e7bc-48e3-8157-7de09892e18f
 num_datasets = length(labels)
 
 # ╔═╡ 28b50ba8-7a9f-4290-8207-023b3357864b
-short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "cfos", "ROI", "allen"]
+short_labels = ["p", "v", "m", "mv", "ve", "me", "mve","behav", "ROI", "allen", "10", "30", "old"]
 
 # ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 md"""
@@ -277,8 +306,6 @@ We now train logistic regressions to predict drug types from the different unsup
 """
 
 # ╔═╡ a667f215-a073-4874-886d-ae04447ae749
-# ╠═╡ disabled = true
-#=╠═╡
 # results is a dictionary of many logistic regression parameters
 # is this trained on the entire dataset???
 # why would we be choosing get_best_score from here...?
@@ -288,36 +315,24 @@ begin
 		results[k] = tools.train_classifier(X, y)
 	end
 end
-  ╠═╡ =#
 
 # ╔═╡ e2969ff4-d52f-41f1-b58d-7f44c1691ed0
-# ╠═╡ disabled = true
-#=╠═╡
 function get_best_score(scores)
 	avg_scores = StatsBase.mean(scores, dims=2)[:]
 	best_model = argmax(avg_scores)
 	return best_model, avg_scores[best_model]
 end
-  ╠═╡ =#
 
 # ╔═╡ 76e603eb-9305-4e9c-812c-8700903f8f0b
-# ╠═╡ disabled = true
-#=╠═╡
 VALIDATION_FOLDS = 101:105
-  ╠═╡ =#
 
 # ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
-#=╠═╡
 test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
-  ╠═╡ =#
 
 # ╔═╡ d0a3c0ce-55b9-4206-9037-1285845fc7e2
-#=╠═╡
 get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
-  ╠═╡ =#
 
 # ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
-#=╠═╡
 begin
 	confusion = Dict()
 	for (k, X) in features
@@ -346,10 +361,8 @@ begin
 
 	"Confusion matrices computed"
 end
-  ╠═╡ =#
 
 # ╔═╡ 13351414-5f1b-4c0a-8e57-696227a67a7f
-#=╠═╡
 begin
 	mkpath("../../data/prediction/confusion/")
 	for (k, c) in confusion
@@ -361,25 +374,8 @@ begin
 
 	"Confusion matrices saved"
 end
-  ╠═╡ =#
-
-# ╔═╡ 56ea3234-b14c-4722-8999-c3c583b05c6f
-#=╠═╡
-StatsBase.genmean(confusion[:cfos_factors].avg_acc, 1)
-  ╠═╡ =#
-
-# ╔═╡ 9b6c19ce-75ae-442a-9419-0b350ae8db9c
-#=╠═╡
-StatsBase.genmean(confusion[:atlas_cfos_regions].avg_acc, 1)
-  ╠═╡ =#
-
-# ╔═╡ 6e0aa06d-760a-462c-b1f7-179181900cef
-#=╠═╡
-StatsBase.genmean(confusion[:allen_reg_factors].avg_acc, 1)
-  ╠═╡ =#
 
 # ╔═╡ 14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
-#=╠═╡
 let
 	n_trials = length(confusion[labels[1]][4])
 
@@ -405,11 +401,8 @@ let
 	save("../../data/prediction/fig_accuracy.png", fig)
 	fig
 end
-  ╠═╡ =#
 
 # ╔═╡ 4b5a1953-e054-4859-aebd-6f111133ecb2
-# ╠═╡ disabled = true
-#=╠═╡
 function make_confusion_plot()
 	fig = Figure(resolution=(600, 250), fontsize=10)
 	
@@ -443,14 +436,10 @@ function make_confusion_plot()
 	save("../../data/prediction/fig_confusion.png", fig)
 	return fig
 end
-  ╠═╡ =#
 
 # ╔═╡ ccbf93d7-cbd6-4b19-bce5-ed640740e5e7
-# ╠═╡ disabled = true
-#=╠═╡
 make_confusion_plot()
 # note that the blank row/column is presumably saline
-  ╠═╡ =#
 
 # ╔═╡ 09d38d7c-76ca-4be4-9553-fb74e8814edd
 # ╠═╡ disabled = true
@@ -641,11 +630,17 @@ end
 # ╠═53399b16-647e-49e0-96a8-42a9a649e7ad
 # ╟─96b3798a-15fb-4a76-ba9c-ae2d67ef8156
 # ╠═3cc03db1-bd3a-4b42-a17d-5f2682a4bdc2
+# ╠═845f68ea-00fd-4ae8-bacb-527cadf03c1f
+# ╠═993108dd-f9bf-4287-bee6-33a984b1459f
+# ╠═ce7626c4-f211-4d86-a7c5-6c96165d3a99
+# ╠═ed7259fb-a394-49c8-ab7f-9ceb8cd89895
 # ╠═fc156336-3180-468c-8ac4-dc8d464b13c4
 # ╠═65586322-46c2-45a4-a122-6c0df13623bd
 # ╠═b0fee816-1008-4c8c-a0c1-e888bdbd7f6d
+# ╠═a0aa355b-f672-4a72-b91d-6cd4f192a52a
 # ╟─ad03c5b3-370c-4268-b54c-e8eacd387f87
 # ╠═334af0a9-d6a8-4c87-bbe7-11f07e3e4e32
+# ╠═fba94658-f9b5-4d30-8d21-e70379711ddc
 # ╠═1838d43d-fbcf-42e0-ada2-c491430a66a2
 # ╟─1b379848-f60c-4f4f-8d54-178b535a83c2
 # ╟─4b991196-d25a-48ef-b387-e01ffe593b75
@@ -670,9 +665,6 @@ end
 # ╠═d0a3c0ce-55b9-4206-9037-1285845fc7e2
 # ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
 # ╠═13351414-5f1b-4c0a-8e57-696227a67a7f
-# ╠═56ea3234-b14c-4722-8999-c3c583b05c6f
-# ╠═9b6c19ce-75ae-442a-9419-0b350ae8db9c
-# ╠═6e0aa06d-760a-462c-b1f7-179181900cef
 # ╠═14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
 # ╠═4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╠═ccbf93d7-cbd6-4b19-bce5-ed640740e5e7

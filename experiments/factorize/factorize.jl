@@ -49,8 +49,11 @@ function run(cfg)
     # =====
     # Set up joint model
     # =====
-    model_f = MatrixFactorization(Xf, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf))
-    # model_f = AllenFactorization(Xf, A, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf), weight=cfg.wa)
+    if cfg.wa == 0
+        model_f = MatrixFactorization(Xf, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf))
+    else
+        model_f = AllenFactorization(Xf, A, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wf), Mf), weight=cfg.wa)
+    end
     model_b = TensorFactorization(Xb, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wb), Mb))
 
     dims = [[1, 2], [1, 3, 4, 5]]

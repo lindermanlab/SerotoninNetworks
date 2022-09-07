@@ -23,6 +23,13 @@ begin
 	using CairoMakie
 end
 
+# ╔═╡ 3c4ab419-dc20-46d2-a0d5-42ca2e21b40c
+begin
+	Pkg.add("ScikitLearn")
+	using ScikitLearn
+	sk = ScikitLearn
+end
+
 # ╔═╡ e5f85fff-47f6-405b-9d4a-edd3200c2d5a
 using BSON
 
@@ -40,6 +47,12 @@ using PlutoUI
 
 # ╔═╡ 713c4727-64bb-4ee4-b94c-6d718aec6f46
 using Clustering
+
+# ╔═╡ 683ea9d1-b567-4202-9bc3-9c7d0246a87e
+begin
+	@sk_import linear_model: LogisticRegression
+	using ScikitLearn.GridSearch: GridSearchCV
+end
 
 # ╔═╡ d74b7c91-d603-48af-b3a7-a5d298d4dab9
 md"""
@@ -296,8 +309,26 @@ md"""
 We now train logistic regressions to predict drug types from the different unsupervised representations. 
 """
 
+# ╔═╡ 84a0ba6a-62b9-40ef-96b6-232a0158d516
+parameters = Dict(:C => 10.0.^(-15:1:15))
+
+# ╔═╡ 773d686b-50b4-42d0-8a95-c1650eefa8a0
+lr = LogisticRegression()
+
+# ╔═╡ fdd2786b-b8e8-466d-a268-c61a8966bae5
+clf = GridSearchCV(lr, parameters)
+
+# ╔═╡ 0c0f3c5d-837d-4d32-a6a6-7535e30f0741
+fit!(clf, W_k_10, y)
+
+# ╔═╡ 9f0b37e6-62ca-41fb-9b90-4f8397718315
+clf.best_score_
+
 # ╔═╡ a667f215-a073-4874-886d-ae04447ae749
+# ╠═╡ disabled = true
+#=╠═╡
 # results is a dictionary of many logistic regression parameters
+# looks at prediction/utils.jl
 # is this trained on the entire dataset???
 # why would we be choosing get_best_score from here...?
 begin
@@ -306,24 +337,46 @@ begin
 		results[k] = tools.train_classifier(X, y)
 	end
 end
+  ╠═╡ =#
 
 # ╔═╡ e2969ff4-d52f-41f1-b58d-7f44c1691ed0
+# ╠═╡ disabled = true
+#=╠═╡
 function get_best_score(scores)
 	avg_scores = StatsBase.mean(scores, dims=2)[:]
 	best_model = argmax(avg_scores)
 	return best_model, avg_scores[best_model]
 end
+  ╠═╡ =#
 
 # ╔═╡ 76e603eb-9305-4e9c-812c-8700903f8f0b
+# ╠═╡ disabled = true
+#=╠═╡
 VALIDATION_FOLDS = 101:105
+  ╠═╡ =#
 
 # ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+# ╠═╡ disabled = true
+#=╠═╡
+# five fold cross validation, 5 times to create a box plot
 test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
+  ╠═╡ =#
+
+# ╔═╡ c185db55-ef5a-46a0-928d-062b9aae19dd
+# ╠═╡ disabled = true
+#=╠═╡
+length(test_folds[6][1]) + length(test_folds[6][2])
+  ╠═╡ =#
 
 # ╔═╡ d0a3c0ce-55b9-4206-9037-1285845fc7e2
+# ╠═╡ disabled = true
+#=╠═╡
 get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
+  ╠═╡ =#
 
 # ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
+# ╠═╡ disabled = true
+#=╠═╡
 begin
 	confusion = Dict()
 	for (k, X) in features
@@ -352,8 +405,17 @@ begin
 
 	"Confusion matrices computed"
 end
+  ╠═╡ =#
+
+# ╔═╡ 5fdc7b0a-d411-4311-bd41-528269636031
+# ╠═╡ disabled = true
+#=╠═╡
+confusion[:cfos_factors_k_10][:avg_acc]
+  ╠═╡ =#
 
 # ╔═╡ 13351414-5f1b-4c0a-8e57-696227a67a7f
+# ╠═╡ disabled = true
+#=╠═╡
 begin
 	mkpath("../../data/prediction/confusion/")
 	for (k, c) in confusion
@@ -365,8 +427,11 @@ begin
 
 	"Confusion matrices saved"
 end
+  ╠═╡ =#
 
 # ╔═╡ 14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
+# ╠═╡ disabled = true
+#=╠═╡
 let
 	n_trials = length(confusion[labels[1]][4])
 
@@ -392,8 +457,11 @@ let
 	save("../../data/prediction/fig_accuracy.png", fig)
 	fig
 end
+  ╠═╡ =#
 
 # ╔═╡ 4b5a1953-e054-4859-aebd-6f111133ecb2
+# ╠═╡ disabled = true
+#=╠═╡
 function make_confusion_plot()
 	fig = Figure(resolution=(600, 250), fontsize=10)
 	
@@ -427,10 +495,14 @@ function make_confusion_plot()
 	save("../../data/prediction/fig_confusion.png", fig)
 	return fig
 end
+  ╠═╡ =#
 
 # ╔═╡ ccbf93d7-cbd6-4b19-bce5-ed640740e5e7
+# ╠═╡ disabled = true
+#=╠═╡
 make_confusion_plot()
 # note that the blank row/column is presumably saline
+  ╠═╡ =#
 
 # ╔═╡ 09d38d7c-76ca-4be4-9553-fb74e8814edd
 # ╠═╡ disabled = true
@@ -609,6 +681,8 @@ end
 # ╠═13ff6a6f-4a4c-4bb6-b1d0-49ecc6a04e5a
 # ╠═1d5f6399-15a4-42ef-9207-1f8cab07290b
 # ╠═713c4727-64bb-4ee4-b94c-6d718aec6f46
+# ╠═3c4ab419-dc20-46d2-a0d5-42ca2e21b40c
+# ╠═683ea9d1-b567-4202-9bc3-9c7d0246a87e
 # ╟─cc45b340-dda4-406c-b33e-706a6cae41ba
 # ╠═165e44e0-1265-415f-9156-72a679e27743
 # ╠═2523f46c-bf37-4b35-919a-da5302b68acf
@@ -646,12 +720,19 @@ end
 # ╠═bd7c79c9-d3d7-40e9-89ef-8fc9fe7a46a3
 # ╠═28b50ba8-7a9f-4290-8207-023b3357864b
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
+# ╠═84a0ba6a-62b9-40ef-96b6-232a0158d516
+# ╠═773d686b-50b4-42d0-8a95-c1650eefa8a0
+# ╠═fdd2786b-b8e8-466d-a268-c61a8966bae5
+# ╠═0c0f3c5d-837d-4d32-a6a6-7535e30f0741
+# ╠═9f0b37e6-62ca-41fb-9b90-4f8397718315
 # ╠═a667f215-a073-4874-886d-ae04447ae749
 # ╠═e2969ff4-d52f-41f1-b58d-7f44c1691ed0
 # ╠═76e603eb-9305-4e9c-812c-8700903f8f0b
 # ╠═d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+# ╠═c185db55-ef5a-46a0-928d-062b9aae19dd
 # ╠═d0a3c0ce-55b9-4206-9037-1285845fc7e2
 # ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
+# ╠═5fdc7b0a-d411-4311-bd41-528269636031
 # ╠═13351414-5f1b-4c0a-8e57-696227a67a7f
 # ╠═14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
 # ╠═4b5a1953-e054-4859-aebd-6f111133ecb2

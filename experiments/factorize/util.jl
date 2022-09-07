@@ -23,11 +23,11 @@ FOS_FACTOR_RESULTS = joinpath(DATAPATH, "cfos_factorization_results.bson")
 ALLEN_REGIONS = joinpath(DATAPATH, "atlas_89x95x80.bson")
 
 FACTOR_NAMES = (
-    "mouse",
     "fos",
     "seq",
     "pos",
-    "epoch"
+    "epoch",
+    "mouse",
 )
 
 
@@ -112,7 +112,7 @@ function get_fos_data(;
 
     X = Float32.(X)
 
-    return X, M_train, M_obs
+    return X, M_train, M_obs, drugs
 end
 
 function get_allen(count_thresh=25)

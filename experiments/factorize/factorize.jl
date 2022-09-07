@@ -6,6 +6,14 @@
 include("util.jl")
 include("config.jl")
 
+using ScikitLearn
+
+sk = ScikitLearn
+
+@sk_import linear_model: LogisticRegression
+
+using ScikitLearn.GridSearch: GridSearchCV
+
 # cfg gives us the hyperparameters we wil use 
 cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 
@@ -21,7 +29,7 @@ function run(cfg)
     # =====
     # Load fos data
     # =====
-    Xf, Mf_train, Mf_obs = get_fos_data(; 
+    Xf, Mf_train, Mf_obs, y = get_fos_data(; 
         log_transform=cfg.log_neural,
         should_center=cfg.center_neural,
         standardize_voxel_weights=cfg.standardize_neural, 
@@ -85,6 +93,16 @@ function run(cfg)
 
     # @show history[end-4:end]
 
+    #=
+    Get average accuracy on drug classification task
+    =#
+    lr = LogisticRegression(multi_class="ovr", solver="liblinear", max_iter=1000)
+    parameters = Dict(:C => 10.0.^(-15:1:15))
+    gridsearch = GridSearchCV(lr, parameters)
+    fit!(gridsearch, θ[1], y)
+    drg_clf_acc = gridsearch.best_score_
+
+
     # =====
     # Save results
     # =====
@@ -98,22 +116,26 @@ function run(cfg)
             bson(fos_factor_results_path(cfg.name); results...)
     end
     # change this for behavior vs cfos
-    return err.fte , sparsity
+    return err.fte , sparsity, drg_clf_acc
 
 end
 
 
 
 function main(cfg)
+    l1_penalty = Float32[]
     errors = Float32[]
     sparsity = Float32[]
+    drg_clf_accs = Float32[]
     # wrap in a main
     if typeof(cfg) <: Array
         # loop through each config and add values
         for config in cfg
-            error, NMZ = run(config)
+            error, NMZ, acc = run(config)
             push!(errors, error)
             push!(sparsity, NMZ)
+            push!(l1_penalty, config[:λ1][2])
+            push!(drg_clf_accs, acc)
         end
     else
         error, NMZ = run(cfg)
@@ -124,6 +146,11 @@ function main(cfg)
     println(errors)
     println("SPARSITY")
     println(sparsity)
+    bson(fos_factor_results_path("history"), 
+        Dict(:l1_penalty => l1_penalty,
+        :errors => errors,
+        :sparsity => sparsity,
+        :drg_clf_acc => drg_clf_accs))
 end 
 
 main(cfg)

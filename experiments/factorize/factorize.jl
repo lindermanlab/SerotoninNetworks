@@ -20,8 +20,15 @@ cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 
 function run(cfg)
     @show cfg.name, cfg.id
+    @show cfg.constr
     @show cfg.λ1
+    @show cfg.λ2
     @show cfg.K
+    # pre-processing
+    @show cfg.batch_norm
+    @show cfg.log_neural
+    @show cfg.center_neural
+    @show cfg.standardize_neural
     @show cfg.flatten
     @show cfg.seed
     Random.seed!(cfg.seed)
@@ -34,6 +41,7 @@ function run(cfg)
         should_center=cfg.center_neural,
         standardize_voxel_weights=cfg.standardize_neural, 
         hidden_pc=cfg.hidden_pc,
+        normalize_batches=cfg.batch_norm
     )
     if cfg.wf == 0
         Xf = Xf[:, 1:1]
@@ -84,12 +92,13 @@ function run(cfg)
         btr=get_error(R[2], Xb, Mb), 
         bte=get_error(R[2], Xb, 1 .- Mb)
     )
-    sparsity = sum(θ[3] .!= 0) / length(θ[3])
+    # need to pay attention to which matrix on which sparsity comp based on
+    sparsity = sum(θ[2] .-= 0) / length(θ[2])
     println("Fos Train Error: $(err.ftr)")
     println("Fos Test Error: $(err.fte)")
-    println("Behavior Train Error: $(err.btr)")
-    println("Behavior Test Error: $(err.bte)")
-    println("NNZ: $(sparsity)")
+    # println("Behavior Train Error: $(err.btr)")
+    # println("Behavior Test Error: $(err.bte)")
+    println("NMZ: $(sparsity)")
 
     # @show history[end-4:end]
 
@@ -102,11 +111,13 @@ function run(cfg)
     fit!(gridsearch, θ[1], y)
     drg_clf_acc = gridsearch.best_score_
 
+    println("Drug Classification Accuracy: $(drg_clf_acc)")
+
 
     # =====
     # Save results
     # =====
-    results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err)
+    results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err, drg_clf_acc=drg_clf_acc)
 
     if cfg.name == "CONFIG_BEHAVIOR"
             bson(fos_factor_results_path(cfg.name, dir="../../data/20-300"); results...)
@@ -116,41 +127,70 @@ function run(cfg)
             bson(fos_factor_results_path(cfg.name); results...)
     end
     # change this for behavior vs cfos
-    return err.fte , sparsity, drg_clf_acc
+    return err.fte , sparsity, drg_clf_acc, Xf
 
 end
 
 
 
 function main(cfg)
-    l1_penalty = Float32[]
+    h1s= Float32[]
+    w1s= Float32[]
     errors = Float32[]
     sparsity = Float32[]
     drg_clf_accs = Float32[]
+    Ks = Int[]
+    iters = Int[]
+    logs = Bool[]
+    stands = Bool[]
     # wrap in a main
     if typeof(cfg) <: Array
         # loop through each config and add values
         for config in cfg
-            error, NMZ, acc = run(config)
-            push!(errors, error)
-            push!(sparsity, NMZ)
-            push!(l1_penalty, config[:λ1][2])
+            error, NMZ, acc, X = run(config)
+            push!(logs, config[:log_neural])
+            push!(stands, config[:standardize_neural])
+            push!(Ks, config[:K])
+            push!(iters, config[:num_iters])
+            push!(w1s, config[:λ1][1])
+            push!(h1s, config[:λ1][2])
             push!(drg_clf_accs, acc)
+            push!(sparsity, NMZ)
+            push!(errors, error)
+            hist_name = config[:history_name]
         end
     else
-        error, NMZ = run(cfg)
-        push!(errors, error)
+        error, NMZ, acc, X = run(cfg)
+        push!(logs, cfg[:log_neural])
+        push!(stands, cfg[:standardize_neural])
+        push!(Ks, cfg[:K])
+        push!(iters, cfg[:num_iters])
+        push!(w1s, cfg[:λ1][1])
+        push!(h1s, cfg[:λ1][2])
+        push!(drg_clf_accs, acc)
         push!(sparsity, NMZ)
+        push!(errors, error)
+        hist_name = cfg[:history_name]
     end
     println("TEST ERRORS")
     println(errors)
     println("SPARSITY")
     println(sparsity)
-    bson(fos_factor_results_path("history"), 
-        Dict(:l1_penalty => l1_penalty,
-        :errors => errors,
+    println("DRUG CLASSIFICATION ACCURACY")
+    println(drg_clf_accs)
+    bson(fos_factor_results_path(hist_name), 
+        Dict(
+        :data => X,
+        :logs => logs,
+        :stands => stands,
+        :Ks => Ks,
+        :iters => iters,
+        :h1s => h1s,
+        :w1s => w1s,
+        :drg_clf_acc => drg_clf_accs,
         :sparsity => sparsity,
-        :drg_clf_acc => drg_clf_accs))
+        :errors => errors,
+        ))
 end 
 
 main(cfg)

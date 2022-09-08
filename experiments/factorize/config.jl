@@ -1,10 +1,11 @@
 CONFIG_BASE = (
     seed = 0,
     name = "joint_bd",
+    history_name = "history",
     id = "4",
 
     # Both datasets
-    hidden_pc = 0.2,
+    hidden_pc = 0,
 
     # Behavioral data
     num_epoch = 12,
@@ -13,10 +14,11 @@ CONFIG_BASE = (
     center_behavior = true,
 
     # Neural data
+    batch_norm = true,
     log_neural = true,
     center_neural = true,
     standardize_neural = false,
-    flatten = false,
+    flatten = true,
 
     # Model
     K = 25,
@@ -123,16 +125,66 @@ CONFIG_BEHAVIOR = [ make_config(
 
 ) for (ind, (λ, seed, k)) in enumerate(_behavior_params)]
 
-CONFIG_TEST = make_config(
-    flatten = true,
-    name = "test",
+_test_params = [
+    (log, center, norm)
+    for log in [true,false]
+    for center in [true,false]
+    for norm in [true,false]
+]
+
+CONFIG_TESTS = [make_config(
+    name = "test_run_$(ind)",
+    history_name = "history_tests",
     id = "10",
-   constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
-    λ1 = (0, 0, 10f0, 0, 0),
-    λ2 = (1f2, 0, 0, 0, 0),
+    #pre-processing
+    batch_norm = false,
+    log_neural = log,
+    center_neural = center,
+    standardize_neural = norm,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
     wb = 0,
     K = 10,
-    num_iters =  3,
+    num_iters = 150,
+    opt = ADAM(1f-1),
+) for (ind, (log, center, norm)) in enumerate(_test_params)]
+
+CONFIG_TEST = make_config(
+    name = "test_run",
+    history_name = "history_test",
+    id = "97",
+    #pre-processing
+    log_neural = true,
+    center_neural = true,
+    standardize_neural = false,
+    #model
+    constr = (nothing, NonNeg(), nothing, nothing, nothing),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 10,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) 
+
+CONFIG_NMF_CFOS_RAW = make_config(
+    name = "nmf_cfos_raw",
+    history_name = "history_nmf_cfos_raw",
+    id = "10",
+    #pre-processing
+    batch_norm = false,
+    log_neural = false,
+    center_neural = false,
+    standardize_neural = false,
+    #model
+    constr = (NonNeg(), NonNeg(), nothing, nothing, nothing),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 10,
+    num_iters = 200,
     opt = ADAM(1f-1),
 )
 
@@ -202,12 +254,125 @@ CONFIG_CFOS = [ make_config(
 
 ) for (ind, (λ, seed, k)) in enumerate(_cfos_params)]
 
+# goal of this sweep is to compare pre-processing
+_pre_process_params = [
+    (k, log, stand)
+    for k in 10:10:30
+    for log in [true,false]
+    for stand in [true,false]
+]
+
+CONFIG_FOS_PROCESS = [make_config(
+    name = "fos_process_k_$(k)_log_$(log)_stand_$(stand)",
+    history_name = "history_fos_process",
+    id = "97",
+    #pre-processing
+    log_neural = log,
+    standardize_neural = stand,
+    #model
+    constr = (nothing, NonNeg(), nothing, nothing, nothing),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for (ind, (k, log, stand)) in enumerate(_pre_process_params)]
+
+# goal of this sweep is to give a coarse pass through h1
+# and hopefully settle on a k to focus on for further passes
+_coarse_H1_params = [
+    (k, log, h1)
+    for k in 10:5:20
+    for log in [true,false]
+    for h1 in 0:1000:1000
+]
+
+CONFIG_FOS_COARSE_H1 = [make_config(
+    name = "fos_coarse_h1_k_$(k)_log_$(log)_h1_$(h1)",
+    history_name = "history_fos_coarse_h1",
+    #pre-processing
+    log_neural = log,
+    #model
+    constr = (nothing, NonNeg(), nothing, nothing, nothing),
+    λ1 = (0, h1, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for (ind, (k, log, h1)) in enumerate(_coarse_H1_params)]
+
+# goal of this sweep is to give a coarse pass through w1
+# and to see what happens if we release the nonnegativity constraint
+_coarse_W1_params = [
+    (h1, w1, cnstr)
+    for h1 in 10.0 .^ (0:2)
+    for w1 in [0,100]
+    for cnstr = [nothing, NonNeg()]
+]
+
+CONFIG_FOS_COARSE_W1 = [make_config(
+    name = "fos_coarse_w1_$(w1)_h1_$(h1)",
+    history_name = "history_fos_coarse_w1",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, cnstr, nothing, nothing, nothing),
+    λ1 = (w1, h1, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 15,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for (ind, (h1, w1, cnstr)) in enumerate(_coarse_W1_params)]
+
+# goal of this sweep is to give a coarse pass through w1
+# and to see what happens if we release the nonnegativity constraint
+_take_2_coarse_W1_params = [
+    (h1, w1, cnstr)
+    for h1 in 100:200:500
+    for w1 in [0,100]
+    for cnstr = [nothing, NonNeg()]
+]
+
+CONFIG_FOS_COARSE_W1_TAKE_TWO = [make_config(
+    name = "fos_take_two_coarse_w1_$(w1)_h1_$(h1)_cons_$(cnstr)",
+    history_name = "history_fos_coarse_w1_take_two",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, cnstr, nothing, nothing, nothing),
+    λ1 = (w1, h1, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 15,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for (ind, (h1, w1, cnstr)) in enumerate(_take_2_coarse_W1_params)]
+
+CONFIG_FOS_K_15_H1_1000 = make_config(
+    name = "fos_k_15_h1_1000",
+    history_name = "history_fos_k_15_h1_1000",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), nothing, nothing, nothing),
+    λ1 = (0, 1000, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 15,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+)
+
+
 #configuration for AllenFactorization
 CONFIG_ALLEN = make_config(
     flatten = true,
     name = "allen",
     id = "10",
-   constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
     λ1 = (0, 0, 10f0, 0, 0),
     λ2 = (1f2, 0, 0, 0, 0),
     wb = 0,

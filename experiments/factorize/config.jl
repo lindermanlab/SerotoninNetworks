@@ -39,12 +39,14 @@ function make_config(; cfg...)
     return NamedTuple(k => f(k) for k in keys(CONFIG_BASE))
 end
 
+# joint (Anthony)
 CONFIG_LINEAR = make_config(
     name = "joint_linear",
     id = "5",
     log_neural = false,
 )
 
+# joint (Anthony)
 CONFIG_BRAIN_SPARSE = make_config(
     name = "joint_brain_sparse",
     id = "6",
@@ -53,6 +55,7 @@ CONFIG_BRAIN_SPARSE = make_config(
     λ2 = (1f2, 0, 0, 0, 0),
 )
 
+# joint (Anthony)
 CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
     name = "joint_brain_sparse_simplex",
     id = "7",
@@ -60,6 +63,10 @@ CONFIG_BRAIN_SPARSE_SIMPLEX = make_config(
     λ1 = (0, 0, 0f0, 0, 0),
     λ2 = (0f0, 0, 0, 0, 0),
 )
+
+#= 
+below is Tanner
+=#
 
 CONFIG_OPT_BEHAVIOR = make_config(
     flatten = true,
@@ -73,6 +80,10 @@ CONFIG_OPT_BEHAVIOR = make_config(
     opt = ADAM(1f-1),
 )
 
+
+#=
+this went into figure 2 (probably)
+=#
 CONFIG_OPT_2 = make_config(
     flatten = true,
     name = "best_low_k_2",

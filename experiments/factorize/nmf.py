@@ -11,18 +11,6 @@ def f2(m, n):
             result[i][j] = i*n+j + 1 #put it there
     return np.array(result)
 
-# normalize loadings and factors
-def normalize_loadings(loadings):
-  U = loadings
-  U = U - U.mean()
-  U /= U.std()
-  return(U)
-def normalize_factors(factors, dims):
-  V = factors
-  V /= np.max(abs(V), axis=1, keepdims=True)
-  V = V.reshape((-1,) + dims)
-  return(V)
-
 class grad_NMF:
     """
     Implements update and API functions for simultaneous NMF

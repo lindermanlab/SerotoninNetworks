@@ -14,9 +14,9 @@ def normalize_factors(factors):
   return(V)
 
 def make_full(H, num_voxels, alive_voxels):
-    k = H.shape[1]
-    brain = np.zeros((num_voxels, k))
-    brain[alive_voxels, :] = H
+    k = H.shape[0]
+    brain = np.zeros((k, num_voxels))
+    brain[:, alive_voxels] = H
     return(brain)
 
 def _largest_factor(n):
@@ -32,7 +32,7 @@ def plot_all_factors_2d(K, factors_2d, figsize=10):
     for i in range(K):
         idx_first = i%l
         idx_second = int(np.floor(i / l))
-        ax[idx_first,idx_second] = sns.heatmap(factors_2d[:, :, i].T, 
+        ax[idx_first,idx_second] = sns.heatmap(factors_2d[i, :, :].T, 
                         cmap="RdBu_r", vmin=-1, vmax=1, ax=ax[idx_first,idx_second], 
                         cbar=False, xticklabels=False, yticklabels=False)
     plt.show()

@@ -32,6 +32,7 @@ FACTOR_NAMES = (
 
 
 fos_factor_results_path(id; dir=DATAPATH) = joinpath(dir, "cfos_factor_results_$(id).bson")
+factor_results_path(id; dir=DATAPATH) = joinpath(dir, "factor_results_$(id).bson")
 
 
 

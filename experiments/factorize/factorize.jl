@@ -14,6 +14,9 @@ sk = ScikitLearn
 
 using ScikitLearn.GridSearch: GridSearchCV
 
+import StatsBase
+stats = StatsBase
+
 # cfg gives us the hyperparameters we wil use 
 cfg = length(ARGS) > 0 ? eval(Symbol(ARGS[1])) : CONFIG_BASE
 
@@ -93,22 +96,27 @@ function run(cfg)
         bte=get_error(R[2], Xb, 1 .- Mb)
     )
     # need to pay attention to which matrix on which sparsity comp based on
-    sparsity = sum(θ[2] .-= 0) / length(θ[2])
+    fos_sparsity = sum(θ[2] .== 0) / length(θ[2])
+    moseq_sparsity = sum(θ[3] .== 0) / length(θ[3])
     println("Fos Train Error: $(err.ftr)")
     println("Fos Test Error: $(err.fte)")
-    # println("Behavior Train Error: $(err.btr)")
-    # println("Behavior Test Error: $(err.bte)")
-    println("NMZ: $(sparsity)")
+    println("Fos sparsity: $(fos_sparsity)")
+    println("Behavior Train Error: $(err.btr)")
+    println("Behavior Test Error: $(err.bte)")
+    println("Moseq sparsity: $(moseq_sparsity)")
 
     # @show history[end-4:end]
 
     #=
     Get average accuracy on drug classification task
     =#
+    W = θ[1]
+    W = (W .- stats.mean(W)) ./ stats.std(W)
+
     lr = LogisticRegression(multi_class="ovr", solver="liblinear", max_iter=1000)
     parameters = Dict(:C => 10.0.^(-15:1:15))
     gridsearch = GridSearchCV(lr, parameters)
-    fit!(gridsearch, θ[1], y)
+    fit!(gridsearch, W, y)
     drg_clf_acc = gridsearch.best_score_
 
     println("Drug Classification Accuracy: $(drg_clf_acc)")
@@ -117,79 +125,78 @@ function run(cfg)
     # =====
     # Save results
     # =====
-    results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err, drg_clf_acc=drg_clf_acc)
+    results = (θ=map(θi -> Float32.(θi), θ), hist=history, err=err, drg_clf_acc=drg_clf_acc, Xf=Xf, Xb=Xb)
 
     if cfg.name == "CONFIG_BEHAVIOR"
-            bson(fos_factor_results_path(cfg.name, dir="../../data/20-300"); results...)
-        elseif cfg.name == "CONFIG_CFOS_NON_NEG"
-            bson(fos_factor_results_path(cfg.name, dir="../../data/20-300cfos"); results...)
-        else
-            bson(fos_factor_results_path(cfg.name); results...)
+        bson(fos_factor_results_path(cfg.name, dir="../../data/20-300"); results...)
+    elseif cfg.name == "CONFIG_CFOS_NON_NEG"
+        bson(fos_factor_results_path(cfg.name, dir="../../data/20-300cfos"); results...)
+    else
+        bson(factor_results_path(cfg.name); results...)
     end
-    # change this for behavior vs cfos
-    return err.fte , sparsity, drg_clf_acc, Xf
+    return Xf, Xb, err.fte, err.bte, fos_sparsity, moseq_sparsity, drg_clf_acc
 
 end
 
 
 
 function main(cfg)
-    h1s= Float32[]
+    fos_h1s= Float32[]
     w1s= Float32[]
-    errors = Float32[]
-    sparsity = Float32[]
+    fos_errors = Float32[]
+    fos_sparsities = Float32[]
     drg_clf_accs = Float32[]
     Ks = Int[]
     iters = Int[]
-    logs = Bool[]
-    stands = Bool[]
+    log_neurals = Bool[]
+    stand_neurals = Bool[]
     # wrap in a main
     if typeof(cfg) <: Array
         # loop through each config and add values
         for config in cfg
-            error, NMZ, acc, X = run(config)
-            push!(logs, config[:log_neural])
-            push!(stands, config[:standardize_neural])
+            Xf, Xb, err_fte, err_bte, fos_sparsity, moseq_sparsity, drg_clf_acc = run(config)
+            push!(log_neurals, config[:log_neural])
+            push!(stand_neurals, config[:standardize_neural])
             push!(Ks, config[:K])
             push!(iters, config[:num_iters])
             push!(w1s, config[:λ1][1])
-            push!(h1s, config[:λ1][2])
-            push!(drg_clf_accs, acc)
-            push!(sparsity, NMZ)
-            push!(errors, error)
+            push!(fos_h1s, config[:λ1][2])
+            push!(drg_clf_accs, drg_clf_acc)
+            push!(fos_sparsities, fos_sparsity)
+            push!(fos_errors, err_fte)
             hist_name = config[:history_name]
         end
     else
-        error, NMZ, acc, X = run(cfg)
-        push!(logs, cfg[:log_neural])
-        push!(stands, cfg[:standardize_neural])
+        Xf, Xb, err_fte, err_bte, fos_sparsity, moseq_sparsity, drg_clf_acc = run(cfg)
+        push!(log_neurals, cfg[:log_neural])
+        push!(stand_neurals, cfg[:standardize_neural])
         push!(Ks, cfg[:K])
         push!(iters, cfg[:num_iters])
         push!(w1s, cfg[:λ1][1])
-        push!(h1s, cfg[:λ1][2])
-        push!(drg_clf_accs, acc)
-        push!(sparsity, NMZ)
-        push!(errors, error)
+        push!(fos_h1s, cfg[:λ1][2])
+        push!(drg_clf_accs, drg_clf_acc)
+        push!(fos_sparsities, fos_sparsity)
+        push!(fos_errors, err_fte)
         hist_name = cfg[:history_name]
     end
-    println("TEST ERRORS")
-    println(errors)
-    println("SPARSITY")
-    println(sparsity)
+    println("FOS TEST ERRORS")
+    println(fos_errors)
+    println("FOS SPARSITY")
+    println(fos_sparsity)
     println("DRUG CLASSIFICATION ACCURACY")
     println(drg_clf_accs)
     bson(fos_factor_results_path(hist_name), 
         Dict(
-        :data => X,
-        :logs => logs,
-        :stands => stands,
+        :Xf => Xf,
+        :log_neurals => log_neurals,
+        :stand_neurals => stand_neurals,
         :Ks => Ks,
         :iters => iters,
-        :h1s => h1s,
+        :fos_h1s => fos_h1s,
         :w1s => w1s,
         :drg_clf_acc => drg_clf_accs,
-        :sparsity => sparsity,
-        :errors => errors,
+        :fos_sparsities => fos_sparsities,
+        :fos_errors => fos_errors,
         ))
 end 
 

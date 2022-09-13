@@ -19,8 +19,17 @@ begin
 	using CairoMakie
 end
 
+# ╔═╡ 95480c96-20c2-4b40-95cd-b0e8a9d6383e
+begin
+	Pkg.add("ScikitLearn")
+	using ScikitLearn
+end
+
 # ╔═╡ 950772e1-23a6-4afd-8b8a-e46128ab3fb9
 using BSON
+
+# ╔═╡ 092c9397-a8bc-4b48-9153-b5a63a403dfb
+using ScikitLearn.GridSearch: GridSearchCV
 
 # ╔═╡ 493697b2-2e2d-11ed-3f2e-331dabaab6a8
 md"""
@@ -35,13 +44,19 @@ begin
 	stats = StatsBase
 end
 
+# ╔═╡ b7cf6701-0362-4c24-9602-fdc95f28ebf7
+sk = ScikitLearn
+
+# ╔═╡ d0bc595d-6c70-45d8-9c43-511c7c10b9ea
+@sk_import linear_model: LogisticRegression
+
 # ╔═╡ cef0e85a-f7ba-48c6-958a-5321c39972fa
 begin
 	DATAPATH = joinpath(@__DIR__, "../../data/");
 	FOS_DATA = joinpath(DATAPATH, "cfos_data.bson");
 	_bson_file = BSON.load(FOS_DATA);
 	Xall = _bson_file[:X];
-	y = _bson_file[:drugs]
+	drugs = _bson_file[:drugs]
 	LogXall = log.(1 .+ Xall);
 	dims = _bson_file[:dims];
 	maxX = maximum(LogXall);
@@ -103,6 +118,64 @@ let
 	fig
 end
 
+# ╔═╡ f26c1b16-ff8c-40b6-bb1f-8b2e636192dc
+begin
+	_bson_behav_opt_factors = BSON.load("../../data/factor_results_behav_opt_clean.bson");
+	_bson_fos_opt_factors = BSON.load("../../data/factor_results_fos_opt_clean.bson");
+	_bson_joint_opt_factors = BSON.load("../../data/factor_results_joint_opt_clean.bson");
+end
+
+# ╔═╡ 5cf0b121-67f0-4601-a37a-0991abb7e608
+
+
+# ╔═╡ 6f0fce0f-78a3-4ed2-a4ce-4080d8602a70
+_bson_joint_opt_factors[:drg_clf_acc]
+
+# ╔═╡ 4573c415-2dee-42ed-83af-67c2efd6d690
+_bson_behav_opt_factors[:θ][1]
+
+# ╔═╡ 34a15727-0da9-4296-9ba2-fbfdeaefaba3
+let
+	W_fos = _bson_fos_opt_factors[:θ][1]
+	W_fos = (W_fos .- stats.mean(W_fos)) ./ stats.std(W_fos)
+	W_behav = _bson_behav_opt_factors[:θ][1]
+	W_behav = (W_behav .- stats.mean(W_behav)) ./ stats.std(W_behav)
+	W = hcat(W_fos, W_behav)
+	lr = LogisticRegression(multi_class="ovr", solver="lbfgs", max_iter=1000, penalty="none")
+	parameters = Dict(:C => 10.0 .^ (0:1:100))
+	gridsearch = GridSearchCV(lr, parameters)
+	fit!(gridsearch, W, drugs)
+	print(gridsearch.best_score_)
+	print(gridsearch.best_params_)
+	stats.mean(gridsearch.best_estimator_.predict(W) .== drugs)
+end
+
+# ╔═╡ 1e503698-21fc-48f6-b9d8-8b4add680b15
+let
+	W_fos = _bson_fos_opt_factors[:θ][1]
+	W_fos = (W_fos .- stats.mean(W_fos)) ./ stats.std(W_fos)
+	lr = LogisticRegression(multi_class="ovr", solver="liblinear", max_iter=1000)
+	parameters = Dict(:C => 10.0 .^ (-15:1:15))
+	gridsearch = GridSearchCV(lr, parameters)
+	fit!(gridsearch, W_fos, drugs)
+	print(gridsearch.best_score_)
+	print(gridsearch.best_params_)
+	stats.mean(gridsearch.best_estimator_.predict(W_fos) .== drugs)
+end
+
+# ╔═╡ 7ebf07be-60d4-427e-9186-ebeffe7e5208
+let
+	_bson_file = BSON.load("../../data/factor_results_joint_sweep_k_30_wb_0.1.bson");
+	_bson_file[:hist]
+end
+
+# ╔═╡ c685bbe3-14d0-4e52-96a1-f816a7045524
+let
+	k = 1000
+	name = "please_work_$(round(k; digits=2))"
+	print(name)
+end
+
 # ╔═╡ Cell order:
 # ╟─493697b2-2e2d-11ed-3f2e-331dabaab6a8
 # ╠═a1bd85e4-1b61-4eb6-8b6e-78f95ee7032e
@@ -110,6 +183,10 @@ end
 # ╠═12c2e62a-d073-4dff-9331-0f9f40e8aa3f
 # ╠═869e2b79-4175-4db9-a9ec-80e9e60ab9f0
 # ╠═77362766-d8ae-4f1f-a517-21d23b1c2453
+# ╠═95480c96-20c2-4b40-95cd-b0e8a9d6383e
+# ╠═b7cf6701-0362-4c24-9602-fdc95f28ebf7
+# ╠═d0bc595d-6c70-45d8-9c43-511c7c10b9ea
+# ╠═092c9397-a8bc-4b48-9153-b5a63a403dfb
 # ╠═cef0e85a-f7ba-48c6-958a-5321c39972fa
 # ╠═13697aa3-0a90-4ce5-a032-350ecadca671
 # ╠═ee762fc3-2276-42a8-9c15-44df6950ddd9
@@ -119,3 +196,11 @@ end
 # ╠═15a3f83c-623b-431f-a818-8d125c4ac6a0
 # ╠═6c4e4110-1428-4005-a59c-b30ee3b3fe04
 # ╠═88a8d702-3b89-43f6-b6b9-08ae8758e1a4
+# ╠═f26c1b16-ff8c-40b6-bb1f-8b2e636192dc
+# ╠═5cf0b121-67f0-4601-a37a-0991abb7e608
+# ╠═6f0fce0f-78a3-4ed2-a4ce-4080d8602a70
+# ╠═4573c415-2dee-42ed-83af-67c2efd6d690
+# ╠═34a15727-0da9-4296-9ba2-fbfdeaefaba3
+# ╠═1e503698-21fc-48f6-b9d8-8b4add680b15
+# ╠═7ebf07be-60d4-427e-9186-ebeffe7e5208
+# ╠═c685bbe3-14d0-4e52-96a1-f816a7045524

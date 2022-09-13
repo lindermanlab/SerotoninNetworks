@@ -5,7 +5,7 @@ CONFIG_BASE = (
     id = "4",
 
     # Both datasets
-    hidden_pc = 0,
+    hidden_pc = 0.2,
 
     # Behavioral data
     num_epoch = 12,
@@ -393,3 +393,59 @@ CONFIG_ALLEN = make_config(
     # num_iters =  250,
     opt = ADAM(1f-1),
 )
+
+CONFIG_OPT_BEHAV_CLEAN = make_config(
+    name = "behav_opt_clean",
+    constr = (nothing, nothing, NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 10f0, 10000, 0, 0),
+    λ2 = (1f2, 0, 0, 0, 0),
+    wf = 0,
+    K = 30,
+    num_iters =  50,
+    opt = ADAM(1f-1),
+)
+
+CONFIG_OPT_FOS_CLEAN = make_config(
+    name = "fos_opt_clean",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), nothing, nothing, nothing),
+    λ1 = (100, 100, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 15,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) 
+
+CONFIG_OPT_JOINT_CLEAN = make_config(
+    name = "joint_opt_clean",
+    log_neural = false,
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (100, 100, 10000, 0, 0),
+    λ2 = (1f2, 0, 0, 0, 0),
+    K = 30,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+)
+
+_joint_sweep_params = [
+    (k, WB)
+    for k in [15,30]
+    for WB in vcat([0], 10. .^ (-2:1:2))
+]
+CONFIG_JOINT_SWEEP = [make_config(
+    name = "joint_sweep_k_$(k)_wb_$(round(WB; digits=2))",
+    history = "joint_sweep",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = WB,
+    K = k,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for (ind,(k, WB)) in enumerate(_joint_sweep_params)]

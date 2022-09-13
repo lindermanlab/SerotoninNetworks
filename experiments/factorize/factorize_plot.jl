@@ -131,9 +131,6 @@ size(atlas)
 # ╔═╡ c7be152f-db8c-4542-ac64-ed997838869d
 dims
 
-# ╔═╡ 73ca8bda-c9d8-499e-9787-53cfbeffae9f
-
-
 # ╔═╡ e7bcc23c-dc22-4c72-ba16-57c2181c51bf
 md"""
 ## Plot data
@@ -263,9 +260,6 @@ let
 	fig
 end
 
-# ╔═╡ 43a567d5-4585-46f0-8b1e-27356de27e25
-
-
 # ╔═╡ 9b121126-38f2-4d09-a2db-4e0d73e8497b
 size(X)
 
@@ -339,9 +333,6 @@ md"""
 
 # ╔═╡ 0682a20e-25ae-4c60-9872-4f186835b0bb
 import Images
-
-# ╔═╡ 5dae560a-f121-44cc-9667-9871d0a4758a
-K
 
 # ╔═╡ d3f9b0fd-d397-40da-ae1e-52b68f2f6daa
 for k in 1:size(Wj, 2)
@@ -1369,9 +1360,9 @@ version = "1.2.1"
 
 [[deps.ImageMagick_jll]]
 deps = ["Artifacts", "Ghostscript_jll", "JLLWrappers", "JpegTurbo_jll", "Libdl", "Libtiff_jll", "Pkg", "Zlib_jll", "libpng_jll"]
-git-tree-sha1 = "f025b79883f361fa1bd80ad132773161d231fd9f"
+git-tree-sha1 = "124626988534986113cfd876e3093e4a03890f58"
 uuid = "c73af94c-d91f-53ed-93a7-00f77d67a9d7"
-version = "6.9.12+2"
+version = "6.9.12+3"
 
 [[deps.ImageMetadata]]
 deps = ["AxisArrays", "ImageAxes", "ImageBase", "ImageCore"]
@@ -2411,7 +2402,6 @@ version = "3.5.0+0"
 # ╠═98ff25bc-d799-4092-a7f5-caf281241f76
 # ╠═c7be152f-db8c-4542-ac64-ed997838869d
 # ╠═261fbe1d-a401-481f-92eb-093430e9f3e3
-# ╠═73ca8bda-c9d8-499e-9787-53cfbeffae9f
 # ╟─e7bcc23c-dc22-4c72-ba16-57c2181c51bf
 # ╠═69c5b395-ae0d-4cfe-876e-f082e2c8a89b
 # ╠═6f4ba581-dc90-41f0-b7de-8d9a49425dba
@@ -2432,7 +2422,6 @@ version = "3.5.0+0"
 # ╠═315eaf0a-9d56-408c-93d5-b02a6c460681
 # ╠═8a9483a1-3a19-48ed-a702-a789704e8137
 # ╠═4d069249-9e20-4ecb-a7b1-0d5d1bc9cbe7
-# ╠═43a567d5-4585-46f0-8b1e-27356de27e25
 # ╠═9b121126-38f2-4d09-a2db-4e0d73e8497b
 # ╠═41f9d198-0d8a-4dda-bd72-0c76afa43d5b
 # ╠═8cb1e494-2d8f-4d07-a112-35ac218f4aa0
@@ -2443,7 +2432,6 @@ version = "3.5.0+0"
 # ╠═0682a20e-25ae-4c60-9872-4f186835b0bb
 # ╠═00ae330d-d572-4af3-942f-935a012ad2c1
 # ╠═ba6ca2c3-44ba-4fae-8c64-2536a7903095
-# ╠═5dae560a-f121-44cc-9667-9871d0a4758a
 # ╠═d3f9b0fd-d397-40da-ae1e-52b68f2f6daa
 # ╠═eb399776-39d4-4a0c-882d-2eb850b37f75
 # ╟─a106f966-58cb-4c36-bb82-84813df2b80b

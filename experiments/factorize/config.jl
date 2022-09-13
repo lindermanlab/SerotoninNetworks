@@ -449,3 +449,47 @@ CONFIG_JOINT_SWEEP = [make_config(
     num_iters = 200,
     opt = ADAM(1f-1),
 ) for (ind,(k, WB)) in enumerate(_joint_sweep_params)]
+
+CONFIG_BEHAV_REDUC = make_config(
+    name = "only_behav_k_15_wb_10",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wf = 0,
+    wb = 10,
+    K = 15,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+)
+
+CONFIG_BEHAV_REDUC_30 = [make_config(
+    name = "only_behav_k_30_wb_10_iters_$(iter)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wf = 0,
+    wb = 10,
+    K = 30,
+    num_iters = iter,
+    opt = ADAM(1f-1),
+) for iter in [50, 200]]
+
+CONFIG_FOS_REDUC = make_config(
+    name = "only_fos_k_15",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 15,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+)

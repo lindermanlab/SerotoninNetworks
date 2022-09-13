@@ -10,9 +10,14 @@ sk = ScikitLearn
 
 @sk_import linear_model: LogisticRegression
 
+import StatsBase
+stats = StatsBase
+
 TRAIN_FOLD_SEEDS = 1:3
 
-
+function stand_X(X)
+    return (X .- stats.mean(X)) ./ stats.std(X)
+end
 
 function get_models()
     _linear_model(λ) = LogisticRegression(multi_class="ovr", solver="liblinear", max_iter=1000, C=1/λ)

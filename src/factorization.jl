@@ -1,4 +1,4 @@
-# For fitting matrix factorizations (quickly)
+# For fitting matrix factorizations
 
 
 

@@ -332,6 +332,8 @@ end
 make_component_plot(kj)
 
 # ╔═╡ 2be3226d-cbbc-4645-a394-6980f6620114
+# ╠═╡ disabled = true
+#=╠═╡
 for k in 1:size(Wj, 2)
 	K = size(Wj, 2)
   mkpath(joinpath(DATAPATH, "factor_results"))
@@ -345,6 +347,7 @@ for k in 1:size(Wj, 2)
 		make_component_plot(k)
 	)
 end
+  ╠═╡ =#
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """

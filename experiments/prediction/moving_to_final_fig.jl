@@ -17,6 +17,18 @@ end
 # ╔═╡ 6a6e0124-cbf7-11ec-11e5-d1e8d2381360
 using Pkg; Pkg.activate("../../dev")
 
+# ╔═╡ eb5cb040-2875-484a-8671-e90b61b591e7
+begin
+	Pkg.add("HypertextLiteral")
+	using HypertextLiteral
+end
+
+# ╔═╡ 5f5c9f78-347f-4c89-b91d-00b8ac0ce70d
+begin
+	Pkg.add("MAT")
+	import MAT
+end
+
 # ╔═╡ e5f85fff-47f6-405b-9d4a-edd3200c2d5a
 using BSON
 
@@ -55,6 +67,16 @@ stats = StatsBase
 
 # ╔═╡ 1d5f6399-15a4-42ef-9207-1f8cab07290b
 module tools include("./utils.jl") end
+
+# ╔═╡ fafb50ec-e7c2-47a3-a1e9-86beb86d0412
+@bind screenWidth @htl("""
+	<div>
+	<script>
+		var div = currentScript.parentElement
+		div.value = screen.width
+	</script>
+	</div>
+""")
 
 # ╔═╡ 49ef187c-3f4e-4da8-9975-794bd6c39298
 md"""
@@ -107,6 +129,13 @@ factor_labels = [
 	nothing,
 	nothing
 ]
+
+# ╔═╡ b373cf57-da34-494f-a74d-7e08cc22b7a0
+begin
+	FOS_DATA = joinpath(DATAPATH, "cfos_data.bson")
+	cfos_data = BSON.load(FOS_DATA)
+	fos_raw = cfos_data[:X]
+end
 
 # ╔═╡ f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 md"""
@@ -189,7 +218,7 @@ function make_fos_fig(z, k, W, H, mags)
 	
 	axR.xticks = 1:10
 	axR.xtickformat = xs -> drug_labels
-	axR.title = "Component $k, Weight=$(round(rel_mag, digits=2))"
+	axR.title = "Component $k"
 
 	# Tweak column sizes
 	colsize!(fig.layout, 1, Aspect(1, 1.0))
@@ -197,12 +226,21 @@ function make_fos_fig(z, k, W, H, mags)
 	return fig
 end
 
+# ╔═╡ 404554d9-a6c6-489a-aa6b-5f329aa2ebc6
+data[:alive_voxels]
+
 # ╔═╡ ea25d742-dc06-4890-a62e-9da67882b2e4
 function reorder(params...)
 	K = size(params[1], 2)
 	mags = [prod([norm(Wi[:, k]) for Wi in params]) for k in 1:K]
 	factor_order = sortperm(mags, rev=true)
 	return [Wi[:, factor_order] for Wi in params], mags[factor_order]
+end
+
+# ╔═╡ 3e7a4e8a-81e7-4269-b64e-4e45fcc35445
+# the matrices are transposed because of how they are stored in the factorizations
+function first_to_second(f, s)
+	pinv(transpose(f)) * transpose(s)
 end
 
 # ╔═╡ d26df1f7-7d00-4693-a865-87a407d86733
@@ -226,15 +264,19 @@ function _get_largest_divisor(K)
 end
 
 # ╔═╡ 21f8d7b1-5142-4b74-800e-d069bcf41dd4
-function show_all_heatmaps(K, H, SLICE=50)
+function show_all_heatmaps(K, H, SLICE, order, tit, f=Figure())
 	H = H ./ maximum(H)
-	f = Figure()
 	ld = _get_largest_divisor(K)
 	for i in 0:(K-1)
 		k = i + 1
+		k = order[k]
 		id1 = mod(i, ld) + 1
 		id2 = Int(floor(i/ld)) + 1
-		ax = Axis(f[id1, id2])
+		if i==6
+			ax = Axis(f[id1, id2], width=(89 / 1.6), height=(80 / 1.6), title=tit)
+		else
+			ax = Axis(f[id1, id2], width=(89 / 1.6), height=(80 / 1.6))
+		end
 		CairoMakie.heatmap!(ax, make_3d(H[:,k])[:, SLICE, :], colorrange=(-1, 1), colormap=:bluesreds)
 		ax.yreversed=true
 		ax.xticksvisible=false
@@ -244,12 +286,15 @@ function show_all_heatmaps(K, H, SLICE=50)
 	f
 end
 
+# ╔═╡ d3af2ba3-b947-4f9d-92c9-d94a34050474
+md"Slice: $(@bind z2 PlutoUI.Slider(1:maximum(dims[2]); show_value=true))"
+
 # ╔═╡ d6ae6ae3-0ccc-4434-9a1b-efb2794b6b15
-function show_all_moseq_factors(K, S)
-	f = Figure()
+function show_all_moseq_factors(K, S, feat_impt, f=Figure())
 	ld = _get_largest_divisor(K)
 	for i in 0:(K-1)
 		k = i + 1
+		k = feat_impt[k]
 		id1 = mod(i, ld) + 1
 		id2 = Int(floor(i/ld)) + 1
 		ax = Axis(f[id1, id2])
@@ -271,6 +316,43 @@ function show_all_moseq_factors(K, S)
 		ax.xticksvisible=false
 		ax.yticksvisible=false
 	end
+	f
+end
+
+# ╔═╡ 6464c384-2bf2-4482-a275-0c0c17017cca
+function show_all_loadings(K, W, feat_impt, f=Figure())
+	ld = _get_largest_divisor(K)
+	for i in 0:(K-1)
+		k = i + 1
+		k = feat_impt[k]
+		id1 = mod(i, ld) + 1
+		id2 = Int(floor(i/ld)) + 1
+		# Factor plot
+		ax = Axis(f[id1, id2])
+		hidedecorations!(ax, ticks=false, ticklabels=false)
+		factor_weights = [StatsBase.mean(W[drugs .== d,k]) for d in drug_ids]
+	
+		# First a barplot
+		barplot!(ax, drug_ids, factor_weights, 
+			color=drug_colors, 
+			strokewidth=1,
+		)
+	
+		hlines!(ax, [0], color=:black, lw=2)
+		
+		# Then a scatter plot
+		scatter!(ax, 
+			drugs .+ 0.2rand(length(drugs)) .- 0.1, 
+			W[:, k], 
+			markersize=5, 
+			color=:black,
+		)
+		
+		ax.xticks = 1:10
+		ax.xtickformat = xs -> drug_labels
+		ax.xticklabelrotation = 45
+		resize!(f, (1000,1000))
+		end
 	f
 end
 
@@ -363,21 +445,22 @@ md"""
 
 # ╔═╡ 8ff3f4dd-7e07-4d9c-8a0e-09e8c6e5a8a3
 begin
-	joint_factorization = BSON.load("../../data/factor_results_joint_sweep_k_15_wb_10.0.bson")[:θ];
-	fos_only_factorization = BSON.load("../../data/factor_results_only_fos_k_15.bson")[:θ];
-	behav_only_factorization = BSON.load("../../data/factor_results_only_behav_k_30_wb_10_iters_200.bson")[:θ];
+	joint_factorization = BSON.load("../../data/factor_results_joint_sweep_k_15_wb_10.0.bson");
+	fos_only_factorization = BSON.load("../../data/factor_results_only_fos_k_15.bson");
+	behav_only_factorization = BSON.load("../../data/factor_results_only_behav_k_30_wb_10_iters_200.bson");
+	large_K_factorization = BSON.load("../../data/factor_results_k_50.bson");
 end
 
 # ╔═╡ 6cc9a5a7-537a-4ea9-a8a7-2bbb57af8dc9
 begin
-	(Wj, Hj, S, E, P), magsj = reorder(joint_factorization...);
-	Hf = fos_only_factorization[2];
-	Sb = behav_only_factorization[3];
+	(Wj, Hj, Sj, Ej, Pj), magsj = reorder(joint_factorization[:θ]...);
+	Hf = fos_only_factorization[:θ][2];
+	Sb = behav_only_factorization[:θ][3];
 end
 
 # ╔═╡ 7e36cc7c-d680-4be7-9a09-cc15aab65513
 function make_component_plot(k)
-	factors = (Wj, S, E, P)
+	factors = (Wj, Sj, Ej, Pj)
 	mags = [prod([norm(f[:, k]) for f in factors]) for k in 1:size(Wj, 2)]
 	perm = sortperm(mags, rev=true)
 
@@ -421,7 +504,6 @@ function make_component_plot(k)
 
 		if title == "Moseq"
 			unique_ids = sort(unique(ids))
-			print(unique_ids)
 			splits = [findfirst(==(d), ids[order]) for d in unique_ids]
 			splits = [splits; length(ids)]
 			
@@ -452,21 +534,24 @@ end
 # ╔═╡ 7576d0c1-fe84-409c-94ea-9b53817e3c5a
 make_component_plot(kj)
 
+# ╔═╡ 23b7e87b-79d6-434a-b746-8235760f9d94
+CairoMakie.heatmap(make_3d((transpose(c) * first_to_second(Sj, Hj))[1, :])[:, 50, :], colormap=:bluesreds)
+
 # ╔═╡ 2bee4806-c25a-47af-a666-14b35dd58088
 # Joint
 make_fos_fig(z, kj, Wj, Hj, magsj)
 
-# ╔═╡ f4d3c285-4812-48bb-9c84-807ce7954b3b
-show_all_heatmaps(15, Hj)
-
-# ╔═╡ 299a6e05-c727-4ee1-892f-a958b4e41cfd
-show_all_moseq_factors(15, S)
-
-# ╔═╡ afeec6d1-d4a3-45e3-9377-56f9701c870b
-show_all_heatmaps(15, Hf)
-
-# ╔═╡ c034d127-f7c9-4f34-8bab-45e23620f3e5
-show_all_moseq_factors(30, Sb)
+# ╔═╡ 529a6d96-0b7d-491a-b1f5-2abf2a3e2f93
+let 
+	f = Figure()
+	ax1 = Axis(f[1,1])
+	ax2 = Axis(f[1,2])
+	CairoMakie.heatmap!(ax1, 10 * make_3d(joint_factorization[:Xf][4, :])[:, z, :] / maximum(abs.(joint_factorization[:Xf][4, :])), colormap=:bluesreds, colorrange=(-1,1))
+	ax1.yreversed=true
+	CairoMakie.heatmap!(ax2, reshape(fos_raw[1,:], dims)[:, z, :] / maximum(abs.(fos_raw[1,:])), colormap=:bluesreds, colorrange=(-1,1))
+	ax2.yreversed=true
+	f
+end
 
 # ╔═╡ 4d293e55-1af0-4304-8bf6-64f33b9fc9b4
 features = Dict(
@@ -475,10 +560,11 @@ features = Dict(
 	:velocity_epoch => make_data_matrix(m -> get_behavior_distribution(m, NUM_EPOCH, keys=["velocity"])),
 	:moseq => make_data_matrix(get_syllable_distribution),
 	:moseq_epoch => make_data_matrix(m -> get_syllable_distribution(m, NUM_EPOCH)),
-	:joint => joint_factorization[1],
-	:fos_only => fos_only_factorization[1],
-	:behav_only => behav_only_factorization[1],
-	:fos_and_behav => hcat(fos_only_factorization[1], behav_only_factorization[1]),
+	:joint => joint_factorization[:θ][1],
+	:big_k => large_K_factorization[:θ][1],
+	:fos_only => fos_only_factorization[:θ][1],
+	:behav_only => behav_only_factorization[:θ][1],
+	:fos_and_behav => hcat(fos_only_factorization[:θ][1], behav_only_factorization[:θ][1]),
 	:moseq_velocity => hcat(
 		make_data_matrix(get_syllable_distribution),
 		make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL))
@@ -526,6 +612,8 @@ begin
 end
 
 # ╔═╡ 13351414-5f1b-4c0a-8e57-696227a67a7f
+# ╠═╡ disabled = true
+#=╠═╡
 begin
 	mkpath("../../data/prediction/confusion/")
 	for (k, c) in confusion
@@ -537,6 +625,7 @@ begin
 
 	"Confusion matrices saved"
 end
+  ╠═╡ =#
 
 # ╔═╡ 14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
 let
@@ -573,8 +662,8 @@ function make_confusion_plot()
 
 	hm = nothing
 	for i in 1:3
-		k = [:position, :moseq, :joint][i]
-		title = ["Position", "Moseq", "Behavior + Brain"][i]
+		k = [:fos_only, :behav_only, :joint][i]
+		title = ["Fos only", "Behavior only", "Joint"][i]
 		
 		ax = axes[i]
 
@@ -607,13 +696,15 @@ make_confusion_plot()
 begin
 	feature_importance = Dict()
 	
-	for k in keys(features)
+	#for k in keys(features)
+	for k in [:fos_only, :behav_only, :joint, :big_k]
 		X = features[k]
 		θ = get_best_model(results[k])
 
 		num_examples, num_features = size(X)
 		
-		groups = get_feature_groups(X)
+		#groups = get_feature_groups(X)
+		groups = 1:num_features
 		num_feature_groups = length(unique(groups))
 		
 		w = zeros(num_classes, num_feature_groups)
@@ -643,14 +734,81 @@ begin
 			# Weight = accuracy lost due to shuffling feature group
 			w[:, g] = max.(0, confusion[k].group_acc - acc)
 		end
-
-		feature_importance[k] = (w=w, groups=groups)
+		inds = sortperm(vec(stats.mean(w, dims=1)), rev=true)
+		feature_importance[k] = (w=w, groups=groups, inds=inds)
 	end
 
 	"Feature importance computed"
 end
 
+# ╔═╡ a45183a8-b1de-435c-aefa-8cd8bcf14004
+let
+	f = Figure()
+	show_all_heatmaps(15, Hj, z2, feature_importance[:joint][:inds], "joint",f[1,1])
+	show_all_heatmaps(15, Hf, z2, feature_importance[:joint][:inds], "fos only", f[1,3])
+	f
+end
+
+# ╔═╡ 74b2af62-048a-4f9f-8962-91c8d6674975
+let
+	f = Figure()
+	show_all_heatmaps(15, Hj, z2, feature_importance[:joint][:inds], "joint",f[1,1])
+	show_all_moseq_factors(15, Sj, feature_importance[:joint][:inds], f[1,2])
+	f
+end
+
+# ╔═╡ c7575c78-d291-4bbf-99ad-db9c3a0a8961
+let
+	f = Figure()
+	show_all_heatmaps(15, Hj, z2, feature_importance[:joint][:inds], "joint",f)
+	f
+end
+
+# ╔═╡ 1c90234a-bec1-4dcd-8a8a-e605e1a21fe9
+let
+	f = Figure()
+	show_all_heatmaps(15, Hf, z2, feature_importance[:fos_only][:inds], "fos only", f)
+	f
+end
+
+# ╔═╡ 8f821e31-bd3b-4fab-a2d4-4c7e3e80a79b
+let
+	f = Figure()
+	show_all_loadings(15, fos_only_factorization[1], feature_importance[:fos_only][:inds], f)
+	f
+end
+
+# ╔═╡ a2133906-a155-4b19-a226-7ef91963e5d9
+let
+	f = Figure()
+	show_all_loadings(15, Wj, feature_importance[:joint][:inds], f)
+	f
+end
+
+# ╔═╡ 8184c02c-cd4b-4803-88aa-c9bf42da6601
+let
+	f = Figure()
+	show_all_moseq_factors(15, Sj, feature_importance[:joint][:inds], f)
+	f
+end
+
+# ╔═╡ 6ccd7150-ebb7-432c-a150-125922cfca7c
+let
+	f = Figure()
+	show_all_moseq_factors(30, Sb, feature_importance[:behav_only][:inds], f)
+	f
+end
+
+# ╔═╡ 10053f5d-9b17-4d26-a6ac-72c2d4a3b95c
+let
+	f = Figure()
+	show_all_loadings(30, behav_only_factorization[1], feature_importance[:behav_only][:inds], f)
+	f
+end
+
 # ╔═╡ a7119b44-707c-4f40-bf99-fb9d6e325013
+# ╠═╡ disabled = true
+#=╠═╡
 # Save feature weights
 begin
 	feature_groups = Dict{String, Any}()
@@ -673,8 +831,11 @@ begin
 	NPZ.npzwrite("../../data/prediction/feature_weights.npz", full_feature_weights)
 	"Feature importance saved"
 end
+  ╠═╡ =#
 
 # ╔═╡ b2d70afa-105f-48c9-9b98-efd2cac9c627
+# ╠═╡ disabled = true
+#=╠═╡
 let
 	k = "joint"
 	fig = Figure(resolution=(500, 400))
@@ -687,8 +848,11 @@ let
 	Colorbar(fig[1, 2], hm)
 	fig
 end
+  ╠═╡ =#
 
 # ╔═╡ e549eea4-c6dc-4c73-bdbb-8a2731ef9905
+# ╠═╡ disabled = true
+#=╠═╡
 let
 	k = feature_correlation_dataset
 	
@@ -718,6 +882,61 @@ let
 	colsize!(fig.layout, 1, Aspect(1, 1.0))
 	fig
 end
+  ╠═╡ =#
+
+# ╔═╡ 30420db2-60e7-4287-b96e-6c7097cc2c61
+md"""
+## Writing the factors to .mat files
+"""
+
+# ╔═╡ f4f67e1e-d9f8-4904-ba28-a194e8298952
+function make_dict(factorization, flag)
+	Dict(
+			"params" => factorization[:θ],
+			"Xf" => factorization[:Xf],
+			"Xb" => factorization[:Xb],
+			"alive_voxels" => data[:alive_voxels],
+			"feature_order" => feature_importance[flag][:inds], 
+			"fos_to_behavior" => first_to_second(factorization[:θ][2], factorization[:θ][3]),
+			"behavior_to_fos" => first_to_second(factorization[:θ][3], factorization[:θ][2])
+		)
+end
+
+# ╔═╡ b63ab85a-956d-4e45-91ba-928b3a394878
+# ╠═╡ disabled = true
+#=╠═╡
+let
+	MAT.matwrite(joinpath(DATAPATH, "joint_k_15.mat"),
+		make_dict(joint_factorization, :joint); compress=true)
+end
+  ╠═╡ =#
+
+# ╔═╡ f8511f8c-1654-4456-8554-00ad9249239f
+# ╠═╡ disabled = true
+#=╠═╡
+let
+	MAT.matwrite(joinpath(DATAPATH, "fos_only_k_15.mat"),
+		make_dict(fos_only_factorization, :fos_only) ; compress=true)
+end
+  ╠═╡ =#
+
+# ╔═╡ b54f6c74-4ddf-4fd8-b122-8ffaa60cb8b0
+# ╠═╡ disabled = true
+#=╠═╡
+let
+	MAT.matwrite(joinpath(DATAPATH, "behav_only_k_30.mat"),
+		make_dict(behav_only_factorization, :behav_only); compress=true)
+end
+  ╠═╡ =#
+
+# ╔═╡ e1cc3bfb-69b8-48f1-8b7a-9db79c26d0f8
+# ╠═╡ disabled = true
+#=╠═╡
+let
+	MAT.matwrite(joinpath(DATAPATH, "joint_k_50.mat"),
+		make_dict(large_K_factorization, :big_k); compress=true)
+end
+  ╠═╡ =#
 
 # ╔═╡ Cell order:
 # ╠═6a6e0124-cbf7-11ec-11e5-d1e8d2381360
@@ -734,6 +953,8 @@ end
 # ╠═52b81962-5d33-425d-b09b-0295da9aa978
 # ╠═452bee39-5365-4458-b056-f2d3ec35860f
 # ╠═716014c9-a818-40db-9614-32570559737e
+# ╠═eb5cb040-2875-484a-8671-e90b61b591e7
+# ╠═fafb50ec-e7c2-47a3-a1e9-86beb86d0412
 # ╟─49ef187c-3f4e-4da8-9975-794bd6c39298
 # ╠═930012d1-6946-48dd-8245-d763158c3bb4
 # ╠═5bce00b8-9f2c-43e3-a8fe-65c31f30679c
@@ -747,6 +968,7 @@ end
 # ╠═33343975-b829-440a-976b-a0d7b05e9a79
 # ╠═7e6660ab-a63c-40b2-9c1e-8562dcbf8c4e
 # ╠═39b787df-de38-44bc-967b-d0b56877fcb4
+# ╠═b373cf57-da34-494f-a74d-7e08cc22b7a0
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 # ╠═a667f215-a073-4874-886d-ae04447ae749
 # ╟─e2969ff4-d52f-41f1-b58d-7f44c1691ed0
@@ -756,27 +978,38 @@ end
 # ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
 # ╟─13351414-5f1b-4c0a-8e57-696227a67a7f
 # ╠═f91b8212-bc00-4413-9a7d-407b95a0780a
-# ╟─14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
+# ╠═14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
 # ╟─fb40f084-63de-4847-b7a8-184f600d319f
 # ╟─4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╟─c4e83a03-f175-403c-9106-8a0f6c561c70
 # ╠═b13627cf-e27b-486b-a01e-310c96cd918c
 # ╠═7e36cc7c-d680-4be7-9a09-cc15aab65513
 # ╠═6e033b0c-ea83-496a-b13c-2d08c2f49954
+# ╠═404554d9-a6c6-489a-aa6b-5f329aa2ebc6
 # ╠═ea25d742-dc06-4890-a62e-9da67882b2e4
 # ╠═6cc9a5a7-537a-4ea9-a8a7-2bbb57af8dc9
+# ╠═3e7a4e8a-81e7-4269-b64e-4e45fcc35445
+# ╠═23b7e87b-79d6-434a-b746-8235760f9d94
+# ╟─529a6d96-0b7d-491a-b1f5-2abf2a3e2f93
 # ╟─d26df1f7-7d00-4693-a865-87a407d86733
 # ╟─77587b20-55bb-403f-b5de-cacfa2d1ca95
-# ╟─2bee4806-c25a-47af-a666-14b35dd58088
+# ╠═2bee4806-c25a-47af-a666-14b35dd58088
 # ╟─7576d0c1-fe84-409c-94ea-9b53817e3c5a
 # ╟─231f574c-b00c-4841-b763-a8499bafbec9
 # ╟─bae8ab7a-486c-4a26-a163-a41a8ceb3874
-# ╟─21f8d7b1-5142-4b74-800e-d069bcf41dd4
-# ╟─d6ae6ae3-0ccc-4434-9a1b-efb2794b6b15
-# ╠═f4d3c285-4812-48bb-9c84-807ce7954b3b
-# ╠═299a6e05-c727-4ee1-892f-a958b4e41cfd
-# ╠═afeec6d1-d4a3-45e3-9377-56f9701c870b
-# ╠═c034d127-f7c9-4f34-8bab-45e23620f3e5
+# ╠═21f8d7b1-5142-4b74-800e-d069bcf41dd4
+# ╟─a45183a8-b1de-435c-aefa-8cd8bcf14004
+# ╟─d3af2ba3-b947-4f9d-92c9-d94a34050474
+# ╠═74b2af62-048a-4f9f-8962-91c8d6674975
+# ╠═c7575c78-d291-4bbf-99ad-db9c3a0a8961
+# ╠═1c90234a-bec1-4dcd-8a8a-e605e1a21fe9
+# ╠═8f821e31-bd3b-4fab-a2d4-4c7e3e80a79b
+# ╠═d6ae6ae3-0ccc-4434-9a1b-efb2794b6b15
+# ╠═6464c384-2bf2-4482-a275-0c0c17017cca
+# ╠═a2133906-a155-4b19-a226-7ef91963e5d9
+# ╠═8184c02c-cd4b-4803-88aa-c9bf42da6601
+# ╠═6ccd7150-ebb7-432c-a150-125922cfca7c
+# ╠═10053f5d-9b17-4d26-a6ac-72c2d4a3b95c
 # ╟─09d38d7c-76ca-4be4-9553-fb74e8814edd
 # ╠═e20f0b05-2a70-46cb-a057-9f18bd3d5d78
 # ╠═a7119b44-707c-4f40-bf99-fb9d6e325013
@@ -804,3 +1037,10 @@ end
 # ╠═081a3409-ba1e-4d9d-ba6b-898dd1c8e88a
 # ╟─073e7c09-2541-4208-bf08-79dca6e24edb
 # ╠═8ff3f4dd-7e07-4d9c-8a0e-09e8c6e5a8a3
+# ╟─30420db2-60e7-4287-b96e-6c7097cc2c61
+# ╠═5f5c9f78-347f-4c89-b91d-00b8ac0ce70d
+# ╠═f4f67e1e-d9f8-4904-ba28-a194e8298952
+# ╠═b63ab85a-956d-4e45-91ba-928b3a394878
+# ╠═f8511f8c-1654-4456-8554-00ad9249239f
+# ╠═b54f6c74-4ddf-4fd8-b122-8ffaa60cb8b0
+# ╠═e1cc3bfb-69b8-48f1-8b7a-9db79c26d0f8

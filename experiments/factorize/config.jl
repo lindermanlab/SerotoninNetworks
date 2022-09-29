@@ -493,3 +493,59 @@ CONFIG_FOS_REDUC = make_config(
     num_iters = 200,
     opt = ADAM(1f-1),
 )
+
+_joint_sweep_take_two_params = [
+    (k, WF, H1)
+    for k in [15,20]
+    for WF in [10,100]
+    for H1 in [0, 100, 300]
+]
+CONFIG_JOINT_SWEEP_TAKE_TWO = [make_config(
+    name = "joint_sweep_take_two_k_$(k)_wb_10_wf_$(WF)_h1_$(H1)",
+    history = "joint_sweep_take_two",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, H1, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 10,
+    wf = WF,
+    K = k,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for (ind,(k, WF, H1)) in enumerate(_joint_sweep_take_two_params)]
+
+
+CONFIG_CHECK_REPLICATION = [make_config(
+    name = "checking_replication_k_15_run_$(seed)",
+    history = "checking_replication",
+    #pre-processing
+    log_neural = false,
+    seed = seed,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 10,
+    wf = 100,
+    K = 15,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for seed in 1:2]
+
+CONFIG_LARGE_K = make_config(
+    name = "k_50",
+    history = "k_50",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 10,
+    wf = 100,
+    K = 50,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+)

@@ -84,6 +84,8 @@ function get_behavior_distribution(
         cdf = combine(groupby(df, Symbol.(keys)), nrow)
 
         for row in eachrow(cdf)
+            # notice the last e after the splatted keys
+            # this e is where the epoch (time) information comes in
             data_distribution[Tuple(getproperty(row, k) for k in keys)..., e] = row.nrow
         end
     end

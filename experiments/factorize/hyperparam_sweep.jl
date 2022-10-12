@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.19.4
+# v0.19.12
 
 using Markdown
 using InteractiveUtils
@@ -31,6 +31,9 @@ using BSON
 # ╔═╡ 092c9397-a8bc-4b48-9153-b5a63a403dfb
 using ScikitLearn.GridSearch: GridSearchCV
 
+# ╔═╡ c5974bb2-fb09-4144-ae42-dc4544a37b1f
+using LinearAlgebra
+
 # ╔═╡ 493697b2-2e2d-11ed-3f2e-331dabaab6a8
 md"""
 # Hyperparameter sweeps
@@ -50,6 +53,9 @@ sk = ScikitLearn
 # ╔═╡ d0bc595d-6c70-45d8-9c43-511c7c10b9ea
 @sk_import linear_model: LogisticRegression
 
+# ╔═╡ 3b0884c0-c1ac-4f79-a4ff-56c767fbe91f
+module tools include("../prediction/utils.jl") end
+
 # ╔═╡ cef0e85a-f7ba-48c6-958a-5321c39972fa
 begin
 	DATAPATH = joinpath(@__DIR__, "../../data/");
@@ -62,6 +68,9 @@ begin
 	maxX = maximum(LogXall);
 	alive_voxels = (sum(Xall, dims=1) .> 25)[1, :];
 end
+
+# ╔═╡ 3763eb77-d68b-4eb7-933e-36c2f1ff1f34
+ y = drugs
 
 # ╔═╡ 13697aa3-0a90-4ce5-a032-350ecadca671
 sweep_results = BSON.load("../../data/cfos_factor_results_history_fos_process.bson")
@@ -176,6 +185,111 @@ let
 	print(name)
 end
 
+# ╔═╡ 4e6f9075-b441-4abe-a85c-411f6b25a342
+md" # Looking at different k's for joint"
+
+# ╔═╡ aa00407a-6394-478b-85fc-30ca2f37cfc7
+begin
+	joint_factorization = BSON.load("../../data/factor_results_joint_k_sweep_k_11.bson");
+end
+
+# ╔═╡ 089e3a1d-6dc5-4c69-a0b9-aed5754631ed
+begin
+	features = Dict()
+	for i in 13:31
+		features[i]=BSON.load("../../data/factor_results_joint_k_sweep_k_$i.bson")[:θ][1]
+	end
+end
+
+# ╔═╡ 4b85a07f-c9e1-4284-8b60-018ef2fa96b7
+begin
+	results = Dict()
+	for (k, X) in features
+		results[k] = tools.train_classifier(tools.stand_X(X), y)
+	end
+end
+
+# ╔═╡ 9c0fa5b7-497a-42f2-be6d-6fc5aff8bb31
+function get_best_score(scores)
+	avg_scores = StatsBase.mean(scores, dims=2)[:]
+	best_model = argmax(avg_scores)
+	return best_model, avg_scores[best_model]
+end
+
+# ╔═╡ 5f132df9-2397-4098-a732-144f5db14eed
+get_best_model(r) = tools.get_models()[get_best_score(r[3])[1]]
+
+# ╔═╡ c75ab645-4ca0-4fed-a4e0-9b2326118a8e
+VALIDATION_FOLDS = 101:105
+
+# ╔═╡ 3e6c7097-f18a-4a32-b0e0-92990b997d62
+test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
+
+# ╔═╡ 813a82f3-2139-4911-920d-e76c71c17483
+num_classes = length(unique(y))
+
+# ╔═╡ 2f13c329-f66f-4324-a9fe-1cc13763e88a
+begin
+	confusion = Dict()
+	for (k, X) in features
+		θ = get_best_model(results[k])
+
+		C = zeros(num_classes, num_classes, length(test_folds))
+		for (j, (train, test)) in enumerate(test_folds)
+			tools.fit!(θ, X[train, :], y[train])
+            
+			ŷ = tools.sk.predict(θ, X[test, :])
+
+			for (yi, ŷi) in zip(y[test], ŷ)
+				C[yi, ŷi, j] += 1
+			end
+		end
+
+		C = C ./ sum(C, dims=2)
+		C_avg = stats.mean(C, dims=3)[:, :, 1] #./ sum(C, dims=2)
+		acc = diag(C_avg)
+		acc_all = [stats.mean(diag(C[:, :, z])) for z in 1:size(C, 3)]
+
+		confusion[k] = (C=C_avg, group_acc=acc, C_all=C, avg_acc=acc_all)
+	end
+
+	"Confusion matrices computed"
+end
+
+# ╔═╡ fe07d332-0e5f-4766-9fe4-170c28519ed2
+begin
+	labels = 13:31
+	short_labels = labels
+	num_datasets = length(labels)
+end
+
+# ╔═╡ df33437b-b5c8-4361-a67a-34c1f605bba4
+let
+	n_trials = length(confusion[labels[1]][4])
+
+	x = repeat(1:num_datasets, inner=n_trials)
+	y = [confusion[labels[i]].avg_acc for i in 1:num_datasets]
+	y = reduce(vcat, y)
+
+	
+	fig = Figure(resolution=(600, 250), fontsize=12)
+
+	ax = Axis(fig[1, 1], xgridvisible=false, ygridvisible=false)
+	boxplot!(x, y, 
+		strokewidth=1, gap=0.6, whiskerwidth=0.5, 
+		markersize=4, color=(:black, 0.5),
+		show_outliers=false,
+	)
+
+	ylims!(ax, 0.05, 0.8)
+	ax.xticks = 1:num_datasets
+	ax.yticks = 0:0.25:1.0
+	ax.xtickformat = xs -> uppercase.(short_labels)  #string.(labels)"
+
+	save("../../data/prediction/fig_accuracy.pdf", fig)
+	fig
+end
+
 # ╔═╡ Cell order:
 # ╟─493697b2-2e2d-11ed-3f2e-331dabaab6a8
 # ╠═a1bd85e4-1b61-4eb6-8b6e-78f95ee7032e
@@ -187,7 +301,10 @@ end
 # ╠═b7cf6701-0362-4c24-9602-fdc95f28ebf7
 # ╠═d0bc595d-6c70-45d8-9c43-511c7c10b9ea
 # ╠═092c9397-a8bc-4b48-9153-b5a63a403dfb
+# ╠═3b0884c0-c1ac-4f79-a4ff-56c767fbe91f
+# ╠═c5974bb2-fb09-4144-ae42-dc4544a37b1f
 # ╠═cef0e85a-f7ba-48c6-958a-5321c39972fa
+# ╠═3763eb77-d68b-4eb7-933e-36c2f1ff1f34
 # ╠═13697aa3-0a90-4ce5-a032-350ecadca671
 # ╠═ee762fc3-2276-42a8-9c15-44df6950ddd9
 # ╠═d75d3214-e3fc-441c-9424-b66b68ad174b
@@ -204,3 +321,15 @@ end
 # ╠═1e503698-21fc-48f6-b9d8-8b4add680b15
 # ╠═7ebf07be-60d4-427e-9186-ebeffe7e5208
 # ╠═c685bbe3-14d0-4e52-96a1-f816a7045524
+# ╟─4e6f9075-b441-4abe-a85c-411f6b25a342
+# ╠═aa00407a-6394-478b-85fc-30ca2f37cfc7
+# ╠═089e3a1d-6dc5-4c69-a0b9-aed5754631ed
+# ╠═4b85a07f-c9e1-4284-8b60-018ef2fa96b7
+# ╠═5f132df9-2397-4098-a732-144f5db14eed
+# ╠═9c0fa5b7-497a-42f2-be6d-6fc5aff8bb31
+# ╠═c75ab645-4ca0-4fed-a4e0-9b2326118a8e
+# ╠═3e6c7097-f18a-4a32-b0e0-92990b997d62
+# ╠═813a82f3-2139-4911-920d-e76c71c17483
+# ╠═2f13c329-f66f-4324-a9fe-1cc13763e88a
+# ╠═fe07d332-0e5f-4766-9fe4-170c28519ed2
+# ╠═df33437b-b5c8-4361-a67a-34c1f605bba4

@@ -185,7 +185,8 @@ function main(cfg)
     println(fos_sparsity)
     println("DRUG CLASSIFICATION ACCURACY")
     println(drg_clf_accs)
-    bson(fos_factor_results_path(hist_name), 
+    # what happened to this file? need to make sure it's generated going forward
+    bson(factor_results_path(hist_name), 
         Dict(
         :Xf => Xf,
         :log_neurals => log_neurals,

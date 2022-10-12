@@ -549,3 +549,24 @@ CONFIG_LARGE_K = make_config(
     num_iters = 200,
     opt = ADAM(1f-1),
 )
+
+_joint_k_sweep_params = [
+    (k)
+    for k in 13:1:31
+]
+CONFIG_K_SWEEP = [make_config(
+    name = "joint_k_sweep_k_$(k)",
+    history_name = "joint_sweep_k",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 10,
+    wf = 100,
+    K = k,
+    num_iters = 200,
+    opt = ADAM(1f-1),
+) for (ind,(k)) in enumerate(_joint_k_sweep_params)]
+

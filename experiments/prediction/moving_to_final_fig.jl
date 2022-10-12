@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.19.4
+# v0.19.12
 
 using Markdown
 using InteractiveUtils
@@ -383,17 +383,83 @@ md"""
 ## Create Data
 """
 
+# ╔═╡ a4a1bb30-374f-4ddd-9b7c-0c4ae0550732
+begin
+	features = Dict()
+	for i in 13:31
+		features[i]=BSON.load("../../data/factor_results_joint_k_sweep_k_$i.bson")[:θ][1]
+	end
+end
+
+# ╔═╡ e549eea4-c6dc-4c73-bdbb-8a2731ef9905
+# ╠═╡ disabled = true
+#=╠═╡
+let
+	k = feature_correlation_dataset
+	
+	X = features[k]
+	Σ = stats.cor(X)
+	
+	dendro = hclust(1 .- Σ, linkage=:complete)
+	α = dendro.order
+	groups = get_feature_groups(X)
+	@show length(unique(groups))
+
+	n = size(Σ, 2)
+
+	fig = Figure(resolution=(500, 300), fontsize=10)
+	ax = Axis(fig[1, 1])
+
+	hm = heatmap!(ax, 
+		n:-1:1, 1:n, Σ[α, α],
+		colormap=:bluesreds, colorrange=(-1, 1))
+
+	ax.ytickformat = xs -> string.(Int.((n+1) .- xs))
+	ax.xticks = 1:n
+	ax.xtickformat = xs -> string.(groups[α])
+	ax.title = string.(k)
+	
+	Colorbar(fig[1, 2], hm)
+	colsize!(fig.layout, 1, Aspect(1, 1.0))
+	fig
+end
+  ╠═╡ =#
+
+# ╔═╡ 4d293e55-1af0-4304-8bf6-64f33b9fc9b4
+# features = Dict(
+# 	:position => make_data_matrix(m -> normalized_bincount(m.position, NUM_POS)),
+# 	:velocity => make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL)),
+# 	:velocity_epoch => make_data_matrix(m -> get_behavior_distribution(m, NUM_EPOCH, keys=["velocity"])),
+# 	:moseq => make_data_matrix(get_syllable_distribution),
+# 	:moseq_epoch => make_data_matrix(m -> get_syllable_distribution(m, NUM_EPOCH)),
+# 	:joint => joint_factorization[:θ][1],
+# 	:big_k => large_K_factorization[:θ][1],
+# 	:fos_only => fos_only_factorization[:θ][1],
+# 	:behav_only => behav_only_factorization[:θ][1],
+# 	:fos_and_behav => hcat(fos_only_factorization[:θ][1], behav_only_factorization[:θ][1]),
+# 	:moseq_velocity => hcat(
+# 		make_data_matrix(get_syllable_distribution),
+# 		make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL))
+# 	),
+# 	:moseq_velocity_epoch => hcat(
+# 		make_data_matrix(m -> get_syllable_distribution(m, NUM_EPOCH)),
+# 		make_data_matrix(m -> get_behavior_distribution(m, NUM_EPOCH, keys=["velocity"]))
+# 	),
+# );
+
 # ╔═╡ 92fea346-b687-47ed-807c-0c553eddff6c
 drug_names = ["2A", "2AC", "2C", "(2A)", "(2C)", "1A", "1B", "(1A)", "(1B)", ""]
 
 # ╔═╡ 85c119f9-6031-4307-a97f-7a423d92fa82
-labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behav_only, :fos_only, :fos_and_behav, :joint]
+labels = 13:31
+# labels = [ :position, :velocity, :moseq, :moseq_velocity, :velocity_epoch, :moseq_epoch, :moseq_velocity_epoch, :behav_only, :fos_only, :fos_and_behav, :joint]
 
 # ╔═╡ 70cdfc96-e5ba-482c-9aff-631f1b89c793
 num_datasets = length(labels)
 
 # ╔═╡ 3d3a0d65-b254-449a-9f66-da66e42157bc
-short_labels = ["p", "v", "m", "mv", "vt", "mt", "mvt", "b", "f", "b+f", "j"]
+short_labels = labels
+# short_labels = ["p", "v", "m", "mv", "vt", "mt", "mvt", "b", "f", "b+f", "j"]
 
 # ╔═╡ fa9aa0a3-0ce4-4aff-bc5c-c7e0068b1426
 md"""
@@ -426,11 +492,221 @@ num_mice = length(mice)
 # ╔═╡ c2d787ab-d66a-4f1f-a639-7901b7238954
 y = [m.drug for m in mice]
 
+# ╔═╡ a667f215-a073-4874-886d-ae04447ae749
+begin
+	results = Dict()
+	for (k, X) in features
+		results[k] = tools.train_classifier(tools.stand_X(X), y)
+	end
+end
+
 # ╔═╡ d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
 test_folds = append!([tools.StratifiedKFold(y; n_folds=5, shuffle=true, random_state=i) for i in VALIDATION_FOLDS]...)
 
 # ╔═╡ 5edd6e53-b983-45d6-8c91-62cdad350b85
 num_classes = length(unique(y))
+
+# ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
+begin
+	confusion = Dict()
+	for (k, X) in features
+		θ = get_best_model(results[k])
+
+		C = zeros(num_classes, num_classes, length(test_folds))
+		for (j, (train, test)) in enumerate(test_folds)
+			tools.fit!(θ, X[train, :], y[train])
+            
+			ŷ = tools.sk.predict(θ, X[test, :])
+
+			for (yi, ŷi) in zip(y[test], ŷ)
+				C[yi, ŷi, j] += 1
+			end
+		end
+
+		C = C ./ sum(C, dims=2)
+		C_avg = stats.mean(C, dims=3)[:, :, 1] #./ sum(C, dims=2)
+		acc = diag(C_avg)
+		acc_all = [stats.mean(diag(C[:, :, z])) for z in 1:size(C, 3)]
+
+		confusion[k] = (C=C_avg, group_acc=acc, C_all=C, avg_acc=acc_all)
+	end
+
+	"Confusion matrices computed"
+end
+
+# ╔═╡ 13351414-5f1b-4c0a-8e57-696227a67a7f
+# ╠═╡ disabled = true
+#=╠═╡
+begin
+	mkpath("../../data/prediction/confusion/")
+	for (k, c) in confusion
+		NPZ.npzwrite(
+			"../../data/prediction/confusion/$(string(k)).npz"; 
+			confusion[k]...
+		)
+	end
+
+	"Confusion matrices saved"
+end
+  ╠═╡ =#
+
+# ╔═╡ 14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
+let
+	n_trials = length(confusion[labels[1]][4])
+
+	x = repeat(1:num_datasets, inner=n_trials)
+	y = [confusion[labels[i]].avg_acc for i in 1:num_datasets]
+	y = reduce(vcat, y)
+
+	
+	fig = Figure(resolution=(600, 250), fontsize=12)
+
+	ax = Axis(fig[1, 1], xgridvisible=false, ygridvisible=false)
+	boxplot!(x, y, 
+		strokewidth=1, gap=0.6, whiskerwidth=0.5, 
+		markersize=4, color=(:black, 0.5),
+		show_outliers=false,
+	)
+
+	ylims!(ax, 0.05, 0.8)
+	ax.xticks = 1:num_datasets
+	ax.yticks = 0:0.25:1.0
+	# ax.xtickformat = xs -> short_labels)  #string.(labels)
+
+	# save("../../data/prediction/fig_accuracy.pdf", fig)
+	fig
+end
+
+# ╔═╡ 4b5a1953-e054-4859-aebd-6f111133ecb2
+function make_confusion_plot()
+	fig = Figure(resolution=(750, 250), fontsize=10)
+	
+	axes = [Axis(fig[i, j], xticklabelrotation=π/2) for j in 1:3, i in 1:1]
+
+	hm = nothing
+	for i in 1:3
+		k = [:fos_only, :behav_only, :joint][i]
+		title = ["Fos only", "Behavior only", "Joint"][i]
+		
+		ax = axes[i]
+
+		(C, a) = confusion[k]
+		
+		hm = heatmap!(ax, C, 
+			colorrange=(0, 1.0), colormap=:magma
+		)
+		ax.xticks = 1:10
+		ax.xtickformat = xs -> drug_names
+		ax.yticks = 1:10
+		ax.ytickformat = ys -> drug_names
+		
+		ax.title = "$title : $(100 * round(StatsBase.mean(a), digits=4))%"
+	end
+
+	rowsize!(fig.layout, 1, Aspect(1, 1.0))
+	#rowsize!(fig.layout, 2, Aspect(1, 1.0))
+
+	Colorbar(fig[1, 4], hm)
+
+	save("../../data/prediction/fig_confusion.pdf", fig)
+	return fig
+end
+
+# ╔═╡ fb40f084-63de-4847-b7a8-184f600d319f
+make_confusion_plot()
+
+# ╔═╡ e20f0b05-2a70-46cb-a057-9f18bd3d5d78
+begin
+	feature_importance = Dict()
+	
+	#for k in keys(features)
+	for k in [:fos_only, :behav_only, :joint, :big_k]
+		X = features[k]
+		θ = get_best_model(results[k])
+
+		num_examples, num_features = size(X)
+		
+		#groups = get_feature_groups(X)
+		groups = 1:num_features
+		num_feature_groups = length(unique(groups))
+		
+		w = zeros(num_classes, num_feature_groups)
+		for g in 1:num_feature_groups
+			X̃ = deepcopy(X)
+
+			for j in 1:num_features
+				if groups[j] == g
+					X̃[:, j] = shuffle(X[:, j])
+				end
+			end
+			
+			C = zeros(num_classes, num_classes)
+			for (train, test) in test_folds
+				tools.fit!(θ, X̃[train, :], y[train])
+	            
+				ŷ = tools.sk.predict(θ, X̃[test, :])
+				for (yi, ŷi) in zip(y[test], ŷ)
+					C[yi, ŷi] += 1
+				end
+				
+			end
+			
+			C = C ./ sum(C, dims=2)
+			acc = diag(C)
+			
+			# Weight = accuracy lost due to shuffling feature group
+			w[:, g] = max.(0, confusion[k].group_acc - acc)
+		end
+		inds = sortperm(vec(stats.mean(w, dims=1)), rev=true)
+		feature_importance[k] = (w=w, groups=groups, inds=inds)
+	end
+
+	"Feature importance computed"
+end
+
+# ╔═╡ a7119b44-707c-4f40-bf99-fb9d6e325013
+# ╠═╡ disabled = true
+#=╠═╡
+# Save feature weights
+begin
+	feature_groups = Dict{String, Any}()
+	feature_orders = Dict{String, Any}()
+	full_feature_weights = Dict{String, Any}()
+	
+	for k in keys(features)
+		w, groups = feature_importance[k]
+
+		feature_groups[string(k)] = groups
+		feature_orders[string(k)] = hclust(1 .- stats.cor(features[k]), linkage=:complete).order
+		
+		full_feature_weights[string(k)] = reduce(hcat, map(g -> w[:, g], groups))
+	end
+
+	# Save
+	mkpath("../../data/prediction")
+	NPZ.npzwrite("../../data/prediction/feature_groups.npz", feature_groups)
+	NPZ.npzwrite("../../data/prediction/feature_orders.npz", feature_orders)
+	NPZ.npzwrite("../../data/prediction/feature_weights.npz", full_feature_weights)
+	"Feature importance saved"
+end
+  ╠═╡ =#
+
+# ╔═╡ b2d70afa-105f-48c9-9b98-efd2cac9c627
+# ╠═╡ disabled = true
+#=╠═╡
+let
+	k = "joint"
+	fig = Figure(resolution=(500, 400))
+	ax = Axis(fig[1, 1])
+	
+	hm = heatmap!(ax, 
+		full_feature_weights[k][:, feature_orders[k]], 
+		colormap=:magma)
+	
+	Colorbar(fig[1, 2], hm)
+	fig
+end
+  ╠═╡ =#
 
 # ╔═╡ f09e6416-2916-4ddd-8d6a-ddccadbb375a
 datadir(f) = joinpath("../../data/", f)
@@ -541,206 +817,6 @@ CairoMakie.heatmap(make_3d((transpose(c) * first_to_second(Sj, Hj))[1, :])[:, 50
 # Joint
 make_fos_fig(z, kj, Wj, Hj, magsj)
 
-# ╔═╡ 529a6d96-0b7d-491a-b1f5-2abf2a3e2f93
-let 
-	f = Figure()
-	ax1 = Axis(f[1,1])
-	ax2 = Axis(f[1,2])
-	CairoMakie.heatmap!(ax1, 10 * make_3d(joint_factorization[:Xf][4, :])[:, z, :] / maximum(abs.(joint_factorization[:Xf][4, :])), colormap=:bluesreds, colorrange=(-1,1))
-	ax1.yreversed=true
-	CairoMakie.heatmap!(ax2, reshape(fos_raw[1,:], dims)[:, z, :] / maximum(abs.(fos_raw[1,:])), colormap=:bluesreds, colorrange=(-1,1))
-	ax2.yreversed=true
-	f
-end
-
-# ╔═╡ 4d293e55-1af0-4304-8bf6-64f33b9fc9b4
-features = Dict(
-	:position => make_data_matrix(m -> normalized_bincount(m.position, NUM_POS)),
-	:velocity => make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL)),
-	:velocity_epoch => make_data_matrix(m -> get_behavior_distribution(m, NUM_EPOCH, keys=["velocity"])),
-	:moseq => make_data_matrix(get_syllable_distribution),
-	:moseq_epoch => make_data_matrix(m -> get_syllable_distribution(m, NUM_EPOCH)),
-	:joint => joint_factorization[:θ][1],
-	:big_k => large_K_factorization[:θ][1],
-	:fos_only => fos_only_factorization[:θ][1],
-	:behav_only => behav_only_factorization[:θ][1],
-	:fos_and_behav => hcat(fos_only_factorization[:θ][1], behav_only_factorization[:θ][1]),
-	:moseq_velocity => hcat(
-		make_data_matrix(get_syllable_distribution),
-		make_data_matrix(m -> normalized_bincount(m.velocity, NUM_VEL))
-	),
-	:moseq_velocity_epoch => hcat(
-		make_data_matrix(m -> get_syllable_distribution(m, NUM_EPOCH)),
-		make_data_matrix(m -> get_behavior_distribution(m, NUM_EPOCH, keys=["velocity"]))
-	),
-);
-
-# ╔═╡ a667f215-a073-4874-886d-ae04447ae749
-begin
-	results = Dict()
-	for (k, X) in features
-		results[k] = tools.train_classifier(tools.stand_X(X), y)
-	end
-end
-
-# ╔═╡ 39722f9f-ccbe-46d6-85af-513463ebc9fa
-begin
-	confusion = Dict()
-	for (k, X) in features
-		θ = get_best_model(results[k])
-
-		C = zeros(num_classes, num_classes, length(test_folds))
-		for (j, (train, test)) in enumerate(test_folds)
-			tools.fit!(θ, X[train, :], y[train])
-            
-			ŷ = tools.sk.predict(θ, X[test, :])
-
-			for (yi, ŷi) in zip(y[test], ŷ)
-				C[yi, ŷi, j] += 1
-			end
-		end
-
-		C = C ./ sum(C, dims=2)
-		C_avg = stats.mean(C, dims=3)[:, :, 1] #./ sum(C, dims=2)
-		acc = diag(C_avg)
-		acc_all = [stats.mean(diag(C[:, :, z])) for z in 1:size(C, 3)]
-
-		confusion[k] = (C=C_avg, group_acc=acc, C_all=C, avg_acc=acc_all)
-	end
-
-	"Confusion matrices computed"
-end
-
-# ╔═╡ 13351414-5f1b-4c0a-8e57-696227a67a7f
-# ╠═╡ disabled = true
-#=╠═╡
-begin
-	mkpath("../../data/prediction/confusion/")
-	for (k, c) in confusion
-		NPZ.npzwrite(
-			"../../data/prediction/confusion/$(string(k)).npz"; 
-			confusion[k]...
-		)
-	end
-
-	"Confusion matrices saved"
-end
-  ╠═╡ =#
-
-# ╔═╡ 14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
-let
-	n_trials = length(confusion[labels[1]][4])
-
-	x = repeat(1:num_datasets, inner=n_trials)
-	y = [confusion[labels[i]].avg_acc for i in 1:num_datasets]
-	y = reduce(vcat, y)
-
-	
-	fig = Figure(resolution=(600, 250), fontsize=12)
-
-	ax = Axis(fig[1, 1], xgridvisible=false, ygridvisible=false)
-	boxplot!(x, y, 
-		strokewidth=1, gap=0.6, whiskerwidth=0.5, 
-		markersize=4, color=(:black, 0.5),
-		show_outliers=false,
-	)
-
-	ylims!(ax, 0.05, 0.8)
-	ax.xticks = 1:num_datasets
-	ax.yticks = 0:0.25:1.0
-	ax.xtickformat = xs -> uppercase.(short_labels)  #string.(labels)
-
-	save("../../data/prediction/fig_accuracy.pdf", fig)
-	fig
-end
-
-# ╔═╡ 4b5a1953-e054-4859-aebd-6f111133ecb2
-function make_confusion_plot()
-	fig = Figure(resolution=(750, 250), fontsize=10)
-	
-	axes = [Axis(fig[i, j], xticklabelrotation=π/2) for j in 1:3, i in 1:1]
-
-	hm = nothing
-	for i in 1:3
-		k = [:fos_only, :behav_only, :joint][i]
-		title = ["Fos only", "Behavior only", "Joint"][i]
-		
-		ax = axes[i]
-
-		(C, a) = confusion[k]
-		
-		hm = heatmap!(ax, C, 
-			colorrange=(0, 1.0), colormap=:magma
-		)
-		ax.xticks = 1:10
-		ax.xtickformat = xs -> drug_names
-		ax.yticks = 1:10
-		ax.ytickformat = ys -> drug_names
-		
-		ax.title = "$title : $(100 * round(StatsBase.mean(a), digits=4))%"
-	end
-
-	rowsize!(fig.layout, 1, Aspect(1, 1.0))
-	#rowsize!(fig.layout, 2, Aspect(1, 1.0))
-
-	Colorbar(fig[1, 4], hm)
-
-	save("../../data/prediction/fig_confusion.pdf", fig)
-	return fig
-end
-
-# ╔═╡ fb40f084-63de-4847-b7a8-184f600d319f
-make_confusion_plot()
-
-# ╔═╡ e20f0b05-2a70-46cb-a057-9f18bd3d5d78
-begin
-	feature_importance = Dict()
-	
-	#for k in keys(features)
-	for k in [:fos_only, :behav_only, :joint, :big_k]
-		X = features[k]
-		θ = get_best_model(results[k])
-
-		num_examples, num_features = size(X)
-		
-		#groups = get_feature_groups(X)
-		groups = 1:num_features
-		num_feature_groups = length(unique(groups))
-		
-		w = zeros(num_classes, num_feature_groups)
-		for g in 1:num_feature_groups
-			X̃ = deepcopy(X)
-
-			for j in 1:num_features
-				if groups[j] == g
-					X̃[:, j] = shuffle(X[:, j])
-				end
-			end
-			
-			C = zeros(num_classes, num_classes)
-			for (train, test) in test_folds
-				tools.fit!(θ, X̃[train, :], y[train])
-	            
-				ŷ = tools.sk.predict(θ, X̃[test, :])
-				for (yi, ŷi) in zip(y[test], ŷ)
-					C[yi, ŷi] += 1
-				end
-				
-			end
-			
-			C = C ./ sum(C, dims=2)
-			acc = diag(C)
-			
-			# Weight = accuracy lost due to shuffling feature group
-			w[:, g] = max.(0, confusion[k].group_acc - acc)
-		end
-		inds = sortperm(vec(stats.mean(w, dims=1)), rev=true)
-		feature_importance[k] = (w=w, groups=groups, inds=inds)
-	end
-
-	"Feature importance computed"
-end
-
 # ╔═╡ a45183a8-b1de-435c-aefa-8cd8bcf14004
 let
 	f = Figure()
@@ -771,13 +847,6 @@ let
 	f
 end
 
-# ╔═╡ 8f821e31-bd3b-4fab-a2d4-4c7e3e80a79b
-let
-	f = Figure()
-	show_all_loadings(15, fos_only_factorization[1], feature_importance[:fos_only][:inds], f)
-	f
-end
-
 # ╔═╡ a2133906-a155-4b19-a226-7ef91963e5d9
 let
 	f = Figure()
@@ -799,90 +868,31 @@ let
 	f
 end
 
+# ╔═╡ 529a6d96-0b7d-491a-b1f5-2abf2a3e2f93
+let 
+	f = Figure()
+	ax1 = Axis(f[1,1])
+	ax2 = Axis(f[1,2])
+	CairoMakie.heatmap!(ax1, 10 * make_3d(joint_factorization[:Xf][4, :])[:, z, :] / maximum(abs.(joint_factorization[:Xf][4, :])), colormap=:bluesreds, colorrange=(-1,1))
+	ax1.yreversed=true
+	CairoMakie.heatmap!(ax2, reshape(fos_raw[1,:], dims)[:, z, :] / maximum(abs.(fos_raw[1,:])), colormap=:bluesreds, colorrange=(-1,1))
+	ax2.yreversed=true
+	f
+end
+
+# ╔═╡ 8f821e31-bd3b-4fab-a2d4-4c7e3e80a79b
+let
+	f = Figure()
+	show_all_loadings(15, fos_only_factorization[1], feature_importance[:fos_only][:inds], f)
+	f
+end
+
 # ╔═╡ 10053f5d-9b17-4d26-a6ac-72c2d4a3b95c
 let
 	f = Figure()
 	show_all_loadings(30, behav_only_factorization[1], feature_importance[:behav_only][:inds], f)
 	f
 end
-
-# ╔═╡ a7119b44-707c-4f40-bf99-fb9d6e325013
-# ╠═╡ disabled = true
-#=╠═╡
-# Save feature weights
-begin
-	feature_groups = Dict{String, Any}()
-	feature_orders = Dict{String, Any}()
-	full_feature_weights = Dict{String, Any}()
-	
-	for k in keys(features)
-		w, groups = feature_importance[k]
-
-		feature_groups[string(k)] = groups
-		feature_orders[string(k)] = hclust(1 .- stats.cor(features[k]), linkage=:complete).order
-		
-		full_feature_weights[string(k)] = reduce(hcat, map(g -> w[:, g], groups))
-	end
-
-	# Save
-	mkpath("../../data/prediction")
-	NPZ.npzwrite("../../data/prediction/feature_groups.npz", feature_groups)
-	NPZ.npzwrite("../../data/prediction/feature_orders.npz", feature_orders)
-	NPZ.npzwrite("../../data/prediction/feature_weights.npz", full_feature_weights)
-	"Feature importance saved"
-end
-  ╠═╡ =#
-
-# ╔═╡ b2d70afa-105f-48c9-9b98-efd2cac9c627
-# ╠═╡ disabled = true
-#=╠═╡
-let
-	k = "joint"
-	fig = Figure(resolution=(500, 400))
-	ax = Axis(fig[1, 1])
-	
-	hm = heatmap!(ax, 
-		full_feature_weights[k][:, feature_orders[k]], 
-		colormap=:magma)
-	
-	Colorbar(fig[1, 2], hm)
-	fig
-end
-  ╠═╡ =#
-
-# ╔═╡ e549eea4-c6dc-4c73-bdbb-8a2731ef9905
-# ╠═╡ disabled = true
-#=╠═╡
-let
-	k = feature_correlation_dataset
-	
-	X = features[k]
-	Σ = stats.cor(X)
-	
-	dendro = hclust(1 .- Σ, linkage=:complete)
-	α = dendro.order
-	groups = get_feature_groups(X)
-	@show length(unique(groups))
-
-	n = size(Σ, 2)
-
-	fig = Figure(resolution=(500, 300), fontsize=10)
-	ax = Axis(fig[1, 1])
-
-	hm = heatmap!(ax, 
-		n:-1:1, 1:n, Σ[α, α],
-		colormap=:bluesreds, colorrange=(-1, 1))
-
-	ax.ytickformat = xs -> string.(Int.((n+1) .- xs))
-	ax.xticks = 1:n
-	ax.xtickformat = xs -> string.(groups[α])
-	ax.title = string.(k)
-	
-	Colorbar(fig[1, 2], hm)
-	colsize!(fig.layout, 1, Aspect(1, 1.0))
-	fig
-end
-  ╠═╡ =#
 
 # ╔═╡ 30420db2-60e7-4287-b96e-6c7097cc2c61
 md"""
@@ -971,15 +981,15 @@ end
 # ╠═b373cf57-da34-494f-a74d-7e08cc22b7a0
 # ╟─f629e5ff-1e3a-4fc6-af1f-1afcde58abf8
 # ╠═a667f215-a073-4874-886d-ae04447ae749
-# ╟─e2969ff4-d52f-41f1-b58d-7f44c1691ed0
+# ╠═e2969ff4-d52f-41f1-b58d-7f44c1691ed0
 # ╟─88bb0010-1d00-41e7-9e68-9c3f51ec5c75
-# ╟─d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
+# ╠═d313ec98-88c2-4f95-89ef-3e7ceed2b5c4
 # ╠═d0a3c0ce-55b9-4206-9037-1285845fc7e2
 # ╠═39722f9f-ccbe-46d6-85af-513463ebc9fa
 # ╟─13351414-5f1b-4c0a-8e57-696227a67a7f
 # ╠═f91b8212-bc00-4413-9a7d-407b95a0780a
 # ╠═14f311d3-b79f-4d7f-8286-5db8e4e4cb3b
-# ╟─fb40f084-63de-4847-b7a8-184f600d319f
+# ╠═fb40f084-63de-4847-b7a8-184f600d319f
 # ╟─4b5a1953-e054-4859-aebd-6f111133ecb2
 # ╟─c4e83a03-f175-403c-9106-8a0f6c561c70
 # ╠═b13627cf-e27b-486b-a01e-310c96cd918c
@@ -1019,6 +1029,7 @@ end
 # ╠═e549eea4-c6dc-4c73-bdbb-8a2731ef9905
 # ╠═22f0db08-d154-45e7-8019-424e3ca7383d
 # ╟─716fce5b-bb4a-4acb-b171-16800d890740
+# ╠═a4a1bb30-374f-4ddd-9b7c-0c4ae0550732
 # ╠═4d293e55-1af0-4304-8bf6-64f33b9fc9b4
 # ╠═5edd6e53-b983-45d6-8c91-62cdad350b85
 # ╠═92fea346-b687-47ed-807c-0c553eddff6c

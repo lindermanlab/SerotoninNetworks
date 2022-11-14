@@ -38,11 +38,14 @@ factor_results_path(id; dir=DATAPATH) = joinpath(dir, "factor_results_$(id).bson
 
 function get_behavioral_data(; num_epoch, num_position, should_center, hidden_pc)
     ids = get_all_ids()
+    # from mouse.jl
     mice = make_mice(ids; use_fos=false, num_position_bins=num_position)
     drugs = [m.drug for m in mice]
     
     # Get behavioral distribution for each mouse
     data = map(m -> get_behavior_distribution(m, num_epoch; keys=["syllables", "position"]), mice)
+    # because the above gives keys of syllables,position
+    # the output is a tensor (for each mouse) of num_syllables (50) x num_position (10) x num_epochs (12)
 
     # Concatenate them
     Xb = reduce((a, b) -> cat(a, b, dims=4), data)

@@ -77,7 +77,7 @@ function get_behavior_distribution(
 
     # Get bincounts
     dims = [getproperty(m, Symbol("num_" * k)) for k in keys]
-    data_distribution = zeros(dims..., num_epochs)
+    data_distribution = zeros(dims..., num_epochs) #tensor of num_syllables (50) x num_position (10) x num_velocity(?) x num_epochs (12)
 
     for (e, slice) in enumerate(slices)
         df = DataFrame(Dict(k => getproperty(m, Symbol(k))[slice] for k in keys))
@@ -121,7 +121,7 @@ function make_mice(
 
     timestamps = load_timestamp_data()
     syllables = load_syllable_data()
-    radii, velocities = load_scalar_data()
+    radii, velocities = load_scalar_data() #this fxn from files.jl
 
     radii = _put_in_bins(radii, _make_radii_bins(radii, num_position_bins))
     velocities = _put_in_bins(velocities, num_velocity_bins)

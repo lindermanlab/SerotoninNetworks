@@ -39,7 +39,7 @@ export voxelize, normalized_bincount
 
 # Factorizations
 export predict
-export MatrixFactorization, TensorFactorization, CollectiveFactorization, AllenFactorization
+export MatrixFactorization, TensorFactorization, CollectiveFactorization, AllenFactorization, CrossEntropyFactorization
 
 export SquareLoss, AbsoluteLoss, MaskedLoss, SumLoss
 export NonNeg, Simplex, ColumnSimplex

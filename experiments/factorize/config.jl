@@ -28,6 +28,7 @@ CONFIG_BASE = (
     wf = 1f2,
     wb = 1f-2,
     wa = 0,
+    wc = 0,
 
     # Algorithm
     opt = RMSProp(1f-1),
@@ -569,4 +570,21 @@ CONFIG_K_SWEEP = [make_config(
     num_iters = 200,
     opt = ADAM(1f-1),
 ) for (ind,(k)) in enumerate(_joint_k_sweep_params)]
+
+CONFIG_SEMI_SUP = make_config(
+    name = "semi_sup_test",
+    history_name = "semi_sup_test",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 10,
+    wf = 100,
+    wc = 10,
+    K = 15,
+    num_iters = 2,
+    opt = ADAM(1f-1),
+)
 

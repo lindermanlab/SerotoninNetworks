@@ -56,6 +56,7 @@ function run(cfg)
     # =====
     # Load behavioral data
     # =====
+    # this fxn comes from util.jl
     Xb, Mb = get_behavioral_data(; 
         num_epoch=cfg.num_epoch, 
         num_position=cfg.num_position, 
@@ -75,8 +76,20 @@ function run(cfg)
     end
     model_b = TensorFactorization(Xb, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wb), Mb))
 
-    dims = [[1, 2], [1, 3, 4, 5]]
-    model = CollectiveFactorization([model_f, model_b], dims)
+    # dims = [[1, 2], [1, 3, 4, 5]]
+    # model = CollectiveFactorization([model_f, model_b], dims)
+
+    # one-hot encode the drugs
+    Y = stats.indicatormat(y)
+    Y = transpose(Y)
+
+    # supervised matrix factorization
+    model_c = CrossEntropyFactorization(Y, cfg.K, weight=cfg.wc)
+
+    dims = [[1, 2], [1, 3, 4, 5], [1,6]]
+    # semi-supervised matrix factorization
+    model = CollectiveFactorization([model_f, model_b, model_c], dims)
+
 
     # =====
     # Solve joint model

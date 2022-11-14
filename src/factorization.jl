@@ -261,9 +261,12 @@ mutable struct CrossEntropyFactorization <: AbstractFactorization
     k::Int
     base_factorization::AbstractFactorization
     loss::AbstractLoss
+    weight #weight to place on cross entropy los
 end
-CrossEntropyFactorization(data::Matrix{<:Real}, k; weight=1.0) = 
-    CrossEntropyFactorization(data, k, MatrixFactorization(data, k), SumLoss(weight))
+# CrossEntropyFactorization(data::Matrix{<:Real}, k; weight=1.0) = 
+#     CrossEntropyFactorization(data, k, MatrixFactorization(data, k), SumLoss(weight), weight)
+CrossEntropyFactorization(data, k; weight=1.0) = 
+    CrossEntropyFactorization(data, k, MatrixFactorization(data, k), SumLoss(weight), weight)
 
 CrossEntropyFactorization(drugs::Vector{<:Int}, k) = error()
 
@@ -274,11 +277,11 @@ end
 
 function residual!(F::CrossEntropyFactorization, R, params)
     P = predict(F, params)
-    @. R = -Y * log(P)
+    @. R = -Y * log(P) # you should understand this expression better, but I don't think this is the residual you want
     return R
 end
 
-Base.size(F::CrossEntropyFactorization) = ((size(M.data, 1), M.k), (size(M.data, 2), M.k))
+Base.size(F::CrossEntropyFactorization) = ((size(F.data, 1), F.k), (size(F.data, 2), F.k))
 
 function predict(F::CrossEntropyFactorization, params)
     A = predict(F.base_factorization, params)
@@ -287,22 +290,22 @@ end
 
 function gradient(F::CrossEntropyFactorization, i::Int, (W, H), resid, dA)
     # Dimensions
-    M, D = size(F.data)
+    # M, D = size(F.data)
 
     # Get drug identities
-    y = [argmax(Y[m, :]) for m in 1:M]
+    # y = [argmax(Y[m, :]) for m in 1:M]
 
     # Get non-exponentiated predictions
     A = predict(F.base_factorization, params)
 
     # Compute gradient
     # - ∑_m e_m ∑_d Y_{md} (e_d - σ(a_m))^T
-    # = Y - σ(A)
-    dA = Y - row_softmax(A)
+    # = - (Y - σ(A))
+    dA = F.weight * (row_softmax(A) - Y)
 
     if i == 1  # Gradient with respect to W, size (m, k)
         return dA * H
-    elseif i == 2  # Gradient with respect to H, size (n, k)
+    elseif i == 2  # Gradient with respect to H, size (d, k)
         return dA' * W
     else
         error("`MatrixFactorization` only has two parameters.")
@@ -310,19 +313,21 @@ function gradient(F::CrossEntropyFactorization, i::Int, (W, H), resid, dA)
 end
 
 
-function row_softmax(P)
-    error()
+function row_softmax(A)
+    E = exp.(A)
+    return E ./ sum(E, dims=2)
 end
 
-function unit(d, D)
-end
+# function unit(d, D)
+#     # I have no idea what this function is supposed to do
+# end
 
 
 
 
 
 """
-    MatrixFactorization(data, k, loss=SquareLoss(1.0))
+    TensorFactorization(data, k, loss=SquareLoss(1.0))
 
 Fit a factorization `W1 ⊗ W2 ⊗ ... ⊗ Wr ≈ data`.
 """
@@ -377,6 +382,10 @@ end
     CollectiveFactorization
 
 This is a really useful docstring!
+
+Collective factorization takes in
+* a vector of models
+* the dimensions where the parameters should output
 """
 mutable struct CollectiveFactorization <: AbstractFactorization
     models::Vector{<: AbstractFactorization}
@@ -442,4 +451,37 @@ function gradient(M::CollectiveFactorization, i::Int, params, resids, dR)
 end
 
 flatten(x) = reduce(vcat, [[xi...] for xi in x])
+
+# """
+#     SemiSupervisedFactorization
+
+# I want to be able to wrap any model with semi-supervision, so we are also using the latent matrix W to predict some outputs
+# So this wrapper needs to be able to take in
+# * another model
+# * something to predict
+
+# # I think the other methods you need to figure out are 
+# predict
+# grad
+# """
+
+# mutable struct SemiSupervisedFactorization <: AbstractFactorization
+#     submodel::AbstractFactorization
+#     y::Vector{Vector}
+# end
+
+# function initialize_random(F::SemiSupervisedFactorization)
+#     subparams = initialize_random.(F.submodel)
+    
+#     params = [zeros(dims...) for dims in size(F)]
+#     for (θ, modes) in zip(subparams, F.dims)
+#         for (θm, m) in zip(θ, modes)
+#             params[m] += θm / sum(vcat(F.dims...) .== m)
+#         end
+#     end
+
+#     return params
+# end
+
+
 

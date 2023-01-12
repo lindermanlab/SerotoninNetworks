@@ -588,3 +588,179 @@ CONFIG_SEMI_SUP = make_config(
     opt = ADAM(1f-1),
 )
 
+CONFIG_FOS_SIM = [make_config(
+    name = "only_fos_k_15_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 15,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for seed in 1:5 ]
+
+_fos_acc_v_stab_params = [
+    (k, seed)
+    for k in [5,10]
+    for seed in 1:5]
+
+CONFIG_FOS_ACC_v_STAB = [make_config(
+    name = "only_fos_k_$(k)_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(k, seed)) in enumerate(_fos_acc_v_stab_params) ]
+
+_fos_pcs_params = [
+    (k, seed)
+    for k in [6,7,8,9]
+    for seed in 1:5]
+
+CONFIG_FOS_PCS = [make_config(
+    name = "only_fos_k_$(k)_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(k, seed)) in enumerate(_fos_pcs_params) ]
+
+_fos_pcs_many_seeds_params = [
+    (k, seed)
+    for k in [6,7,15]
+    for seed in 6:25]
+
+CONFIG_FOS_PCS_MANY_SEEDS = [make_config(
+    name = "only_fos_k_$(k)_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(k, seed)) in enumerate(_fos_pcs_many_seeds_params) ]
+
+_fos_pcs_reg_params = [
+    (h1, k, seed)
+    for h1 in 10 .^ (1:2)
+    for k in [6,7,15]
+    for seed in 1:5]
+
+CONFIG_FOS_PCS_REG = [make_config(
+    name = "only_fos_k_$(k)_seed_$(seed)_h1_$(h1)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, h1, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(h1, k, seed)) in enumerate(_fos_pcs_reg_params) ]
+
+CONFIG_FOS_K_6_H1_1000 = [make_config(
+    name = "only_fos_k_6_seed_$(seed)_h1_1000",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 1000, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 6,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for seed in 1:5 ]
+
+_fos_higher_h1 = [
+    (h1, k, seed)
+    for h1 in 100 * (2:4)
+    for k in [6,15]
+    for seed in 1:5]
+
+CONFIG_FOS_HIGHER_H1 = [make_config(
+    name = "only_fos_k_$(k)_seed_$(seed)_h1_$(h1)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, h1, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(h1, k, seed)) in enumerate(_fos_higher_h1) ]
+
+_fos_sweep_1 = [
+    (k, h1, h2, seed)
+    for k in 5:6
+    for h1 in 0:0
+    for h2 in 0:0
+    for seed in 1:5]
+
+CONFIG_FOS_SWEEP_1 = [make_config(
+    name = "fos_sweep_k_$(k)_h1_$(h1)_h2_$(h2)_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, h1, 0, 0, 0),
+    λ2 = (0, h2, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(k, h1, h2, seed)) in enumerate(_fos_sweep_1) ]
+
+
+_fos_sweep_2 = [
+    (k, h1, h2, seed)
+    for k in [5,6,13,15]
+    for h1 in [0,10,200]
+    for h2 in [0,10,200]
+    for seed in 1:5]
+
+CONFIG_FOS_SWEEP_2 = [make_config(
+    name = "fos_sweep_k_$(k)_h1_$(h1)_h2_$(h2)_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, h1, 0, 0, 0),
+    λ2 = (0, h2, 0, 0, 0),
+    wb = 0,
+    K = k,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(k, h1, h2, seed)) in enumerate(_fos_sweep_2) ]

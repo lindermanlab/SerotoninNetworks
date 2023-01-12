@@ -1,8 +1,6 @@
 # To run
 # julia factorize.jl CONFIG_MY_CONFIG
 
-# something odd is going on with the joint maps that I don't fully understand
-
 include("util.jl")
 include("config.jl")
 
@@ -64,7 +62,7 @@ function run(cfg)
         hidden_pc=cfg.hidden_pc,
     )
 
-    A = get_allen()
+    # A = get_allen()
 
     # =====
     # Set up joint model
@@ -76,19 +74,19 @@ function run(cfg)
     end
     model_b = TensorFactorization(Xb, cfg.K, loss=MaskedLoss(SquareLoss(cfg.wb), Mb))
 
-    # dims = [[1, 2], [1, 3, 4, 5]]
-    # model = CollectiveFactorization([model_f, model_b], dims)
+    dims = [[1, 2], [1, 3, 4, 5]]
+    model = CollectiveFactorization([model_f, model_b], dims)
 
-    # one-hot encode the drugs
-    Y = stats.indicatormat(y)
-    Y = transpose(Y)
+    # # one-hot encode the drugs
+    # Y = stats.indicatormat(y)
+    # Y = transpose(Y)
 
-    # supervised matrix factorization
-    model_c = CrossEntropyFactorization(Y, cfg.K, weight=cfg.wc)
+    # # supervised matrix factorization
+    # model_c = CrossEntropyFactorization(Y, cfg.K, weight=cfg.wc)
 
-    dims = [[1, 2], [1, 3, 4, 5], [1,6]]
-    # semi-supervised matrix factorization
-    model = CollectiveFactorization([model_f, model_b, model_c], dims)
+    # dims = [[1, 2], [1, 3, 4, 5], [1,6]]
+    # # semi-supervised matrix factorization
+    # model = CollectiveFactorization([model_f, model_b, model_c], dims)
 
 
     # =====

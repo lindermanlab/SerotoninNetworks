@@ -764,3 +764,79 @@ CONFIG_FOS_SWEEP_2 = [make_config(
     seed = seed,
     opt = ADAM(1f-1),
 ) for (ind,(k, h1, h2, seed)) in enumerate(_fos_sweep_2) ]
+
+_fos_k_6_100_seeds = [
+    (seed)
+    for seed in 26:100]
+
+CONFIG_FOS_k_6_100_seeds = [make_config(
+    name = "only_fos_k_6_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 6,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(seed)) in enumerate(_fos_k_6_100_seeds) ]
+
+_fos_k_6_200_seeds = [
+    (seed)
+    for seed in 101:200]
+
+CONFIG_FOS_k_6_200_seeds = [make_config(
+    name = "only_fos_k_6_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 6,
+    num_iters = 200,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(seed)) in enumerate(_fos_k_6_200_seeds) ]
+
+_fos_k_6_10000_iters = [
+    (seed)
+    for seed in 1:2]
+
+CONFIG_FOS_k_6_10000_iters = [make_config(
+    name = "only_fos_k_6_10000_iters_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 6,
+    num_iters = 10000,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(seed)) in enumerate(_fos_k_6_10000_iters) ]
+
+_fos_k_6_10000_iters_10_seeds = [
+    (seed)
+    for seed in 3:10]
+
+CONFIG_FOS_k_6_10000_iters_10_seeds = [make_config(
+    name = "only_fos_k_6_10000_iters_seed_$(seed)",
+    #pre-processing
+    log_neural = false,
+    #model
+    constr = (nothing, NonNeg(), NonNeg(), NonNeg(), NonNeg()),
+    λ1 = (0, 0, 0, 0, 0),
+    λ2 = (0, 0, 0, 0, 0),
+    wb = 0,
+    K = 6,
+    num_iters = 10000,
+    seed = seed,
+    opt = ADAM(1f-1),
+) for (ind,(seed)) in enumerate(_fos_k_6_10000_iters_10_seeds) ]

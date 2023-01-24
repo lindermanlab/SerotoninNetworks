@@ -93,6 +93,8 @@ function run(cfg)
     # Solve joint model
     # =====
     alg_params = (opt=cfg.opt, num_iters=cfg.num_iters, constr=cfg.constr, λ1=cfg.λ1, λ2=cfg.λ2, verbose=true)
+    # projected_gradient_descent is in factorization.jl
+    # it seems like histroy is the training error (what about the validation error?)
     @time θ, history = projected_gradient_descent(model; alg_params...) #this line is where learning occurs, i.e. with projected_gradient_descent
 
     # =====

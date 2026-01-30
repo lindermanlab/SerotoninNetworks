@@ -5,9 +5,10 @@ DIR_DATA = joinpath(@__DIR__, "../data/")
 
 # Drug
 PATH_TRANSLATOR = joinpath(DIR_DATA, "translator.csv")
+PATH_IDS = joinpath(DIR_DATA, "final_ids.csv")
 
 # Fos
-PATH_CFOS = joinpath(DIR_DATA, "cfos")
+PATH_CFOS = joinpath(DIR_DATA, "FOS_CSV_short")
 PATH_ATLAS = joinpath(DIR_DATA, "5um_ABA_annotations.nrrd")
 
 # Behavior
@@ -21,8 +22,8 @@ PATH_SCALARS = joinpath(DIR_DATA, "mouse_scalars.h5")
 """
 """
 function get_all_ids()
-    files = filter(f -> endswith(f, "_cat_pts.csv"), readdir(PATH_CFOS))
-    return map(f -> parse(Int, f[1:3]), files)
+    df = DataFrame(CSV.File(PATH_IDS))
+    return df.id
 end
 
 
@@ -108,23 +109,6 @@ Returns a dictionary `C` where `C[m]` is a list of cfos points (position and int
 mouse `m`. The optional argument `mice` can either be `:all`, in which case every mouse's
 cfos data will be loaded, or a collection of integers specifying which mice to load.
 """
-# function load_cfos(mice=:all; verbose=false)
-#     C = Dict()
-
-#     # Filter filenames, just in case another file is lurking around in that folder
-#     cfos_files = filter(f -> endswith(f, "_cfos.csv"), readdir(PATH_CFOS))
-#     if mice != :all
-#         cfos_files = filter(f -> parse(Int, f[1:3]) in mice, cfos_files)
-#     end
-
-#     for f in cfos_files
-#         verbose && println("Loading mouse $(f[1:3])")
-#         m = parse(Int, f[1:3])
-#         C[m] = DataFrame(CSV.File(joinpath(PATH_CFOS, f), header=[:x, :y, :z, :i]))
-#     end
-
-#     return C
-# end
 
 function load_cfos(mice=:all; verbose=false)
     C = Dict()
@@ -144,7 +128,7 @@ function load_cfos(mice=:all; verbose=false)
         C[m] = df
         R[m] = combine(gdf, :i => sum) # take the sum of the i column for all r of the same
     end 
-
+    print(C)
     return C, R
 end
 

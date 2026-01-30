@@ -77,13 +77,15 @@ function get_behavior_distribution(
 
     # Get bincounts
     dims = [getproperty(m, Symbol("num_" * k)) for k in keys]
-    data_distribution = zeros(dims..., num_epochs)
+    data_distribution = zeros(dims..., num_epochs) #tensor of num_syllables (50) x num_position (10) x num_velocity(?) x num_epochs (12)
 
     for (e, slice) in enumerate(slices)
         df = DataFrame(Dict(k => getproperty(m, Symbol(k))[slice] for k in keys))
         cdf = combine(groupby(df, Symbol.(keys)), nrow)
 
         for row in eachrow(cdf)
+            # notice the last e after the splatted keys
+            # this e is where the epoch (time) information comes in
             data_distribution[Tuple(getproperty(row, k) for k in keys)..., e] = row.nrow
         end
     end
@@ -106,7 +108,7 @@ function make_mice(
     ids::Vector{Int}; 
     num_position_bins=3, 
     num_velocity_bins=5, 
-    voxel_size=3,
+    voxel_size=4,
     use_fos=true,
     verbose=true,
 )
@@ -119,7 +121,7 @@ function make_mice(
 
     timestamps = load_timestamp_data()
     syllables = load_syllable_data()
-    radii, velocities = load_scalar_data()
+    radii, velocities = load_scalar_data() #this fxn from files.jl
 
     radii = _put_in_bins(radii, _make_radii_bins(radii, num_position_bins))
     velocities = _put_in_bins(velocities, num_velocity_bins)
@@ -144,7 +146,7 @@ function Mouse(
     try
         tm = timestamp_data[id]
         fos = isnothing(cfos_data) ? nothing : voxelize(cfos_data[id]; voxel_size=voxel_size)
-        cfos_by_region = isnothing(cfos_region_data) ? nothing : cfos_by_region[id]
+        cfos_by_region = isnothing(cfos_region_data) ? nothing : cfos_region_data[id]
 
         Mouse(
             id=id,

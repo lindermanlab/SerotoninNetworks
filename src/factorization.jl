@@ -1,58 +1,4 @@
-# For fitting matrix factorizations (quickly)
-
-abstract type AbstractLoss end
-
-(l::AbstractLoss)(x) = compute(l, x)
-
-function gradient(l::AbstractLoss, x)
-    dx = similar(x)
-    gradient!(l, dx, x)
-    return dx
-end
-
-
-
-
-mutable struct SquareLoss <: AbstractLoss
-    weight
-end
-
-compute(l::SquareLoss, x) = (l.weight / length(x)) * sum(x -> x^2, x)
-
-function gradient!(l::SquareLoss, dx, x)
-    @. dx = 2 * (l.weight / length(x)) * x
-    return dx
-end
-
-
-
-
-mutable struct AbsoluteLoss <: AbstractLoss
-    weight
-end
-
-compute(l::AbsoluteLoss, x) = (l.weight / length(x)) * sum(abs, x)
-
-function gradient!(l::AbsoluteLoss, dx, x)
-    @. dx = (l.weight / length(x)) * sign(x)
-    return dx
-end
-
-
-
-
-mutable struct MaskedLoss <: AbstractLoss
-    base_loss
-    mask
-end
-
-compute(l::MaskedLoss, x) = compute(l.base_loss, x .* l.mask) * (length(x) / sum(l.mask))
-
-function gradient!(l::MaskedLoss, dx, x)
-    @. dx = x * l.mask
-    gradient!(l.base_loss, dx, dx)
-    return dx
-end
+# For fitting matrix factorizations
 
 
 
@@ -79,8 +25,8 @@ loss(F::AbstractFactorization, params) = loss(F, params, residual(F, params))
 residual(F::AbstractFactorization, params) = predict(F, params) - F.data
 
 function residual!(F::AbstractFactorization, R, params)
-    predict!(F, R, params)
-    @. R -= F.data
+    predict!(F, R, params) #replaces R with the product of the parameters
+    @. R -= F.data #@. makes everything elementwise
     return R
 end
 
@@ -92,36 +38,39 @@ end
 """
 function projected_gradient_descent(
     model::AbstractFactorization;
-    η=Float32(1.0),
     num_iters=10,
     params=nothing,
     verbose=false,
-    adaptive_steps=true,
     step_inc=Float32(1.05),
     step_dec=Float32(0.7),
     λ1=0f0,
     λ2=0f0,
-    lower=1f-5,
+    constr=nothing,
+    opt=AdpativeDescent(1f0),
 )
     TOL = 1f-5
 
-    tupelize(x) = typeof(x) <: Real ? Tuple(x for _ in params) : x
+    tupelize(x) = typeof(x) <: Tuple ? x : Tuple(x for _ in params)
 
     params = isnothing(params) ? initialize_random(model) : params
-    lower = tupelize(lower)
+
+    opt = tupelize(opt)
+    constr = tupelize(constr)
     λ1 = tupelize(λ1)
     λ2 = tupelize(λ2)
 
+    @assert length(λ1) == length(λ2) == length(params)
+
     # Project initialization
-    for (l, p) in zip(lower, params)
-        @. p = max(p, l)
+    for (c, p) in zip(constr, params)
+        project!(c, p)
     end
 
     loss_hist = []
 
     # Cache
-    r = similar(model.data)
-    dr = similar(model.data)
+    r = residual(model, params)
+    dr = residual(model, params)  # These values don't matter---just need to create a similar shape
 
     for iter in 1:num_iters
         verbose && print("$iter-")
@@ -129,13 +78,17 @@ function projected_gradient_descent(
         # Compute residuals and loss
         r = residual!(model, r, params)
         l = loss(model, params, r)
+        l += sum([λ1p*norm(p, 1) + (1/2)*λ2p*norm(p, 2)^2 for (p, λ1p, λ2p) in zip(params, λ1, λ2)])
         push!(loss_hist, l)
+
+        #verbose && println(l)
+
 
         # Update step size
         if (iter >= 2) && (loss_hist[end] < (1 - TOL) * loss_hist[end-1])
-            η *= step_inc
+            change_stepsize!(opt, step_inc)  #η *= step_inc
         else
-            η *= step_dec
+            change_stepsize!(opt, step_dec)  #.η *= step_dec
         end
 
         # Compute gradients
@@ -143,22 +96,44 @@ function projected_gradient_descent(
         grads = gradients(model, params, r, dr)
 
         # Gradient update
-        for (p, dp, λ1p, λ2p) in zip(params, grads, λ1, λ2)
+        for (opt_p, p, dp, λ1p, λ2p) in zip(opt, params, grads, λ1, λ2)
             # Apply L2/L1 regularization
             @. dp += λ2p * p
             @. dp += λ1p * sign.(p)
-            @. p = p - η*(dp / (norm(dp) + TOL))
+            update!(opt_p, p, dp)
         end
 
         # Projection
-        for (l, p) in zip(lower, params)
-            @. p = max(p, l)
+        for (c, p) in zip(constr, params)
+            project!(c, p)
         end
     end
 
     verbose && print("\n")
 
     return params, loss_hist
+end
+
+
+
+
+mutable struct AdaptiveDescent
+    η
+    step_inc
+    step_dec
+end
+
+AdaptiveDescent(η) = AdaptiveDescent(η, 1.05, 0.7)
+
+function Flux.update!(opt::AdaptiveDescent, p, dp)
+    TOL = 1f-5
+    @. p = p - opt.η*(dp / (norm(dp) + TOL))
+end
+
+change_stepsize!(opt, α) = nothing
+
+function change_stepsize!(opt::AdaptiveDescent, α)
+    opt.η *= α
 end
 
 
@@ -201,6 +176,7 @@ mutable struct MatrixFactorization <: AbstractFactorization
 end
 MatrixFactorization(data, k; loss=SquareLoss(1.0)) = MatrixFactorization(data, k, loss)
 
+#note that Base.size has only 2 entries, which works for the alternating approach for W and H
 Base.size(M::MatrixFactorization) = ((size(M.data, 1), M.k), (size(M.data, 2), M.k))
 
 function predict!(F::MatrixFactorization, X, (W, H))
@@ -223,17 +199,137 @@ function gradient(M::MatrixFactorization, i::Int, (W, H), resid, dR)
     end
 end
 
+#=Begin AllenFactorization
+Note that as implemented AllenFactorization works only with non-negative H
+We could adjust simply by considering the absolute value of H
+=#
+mutable struct AllenFactorization <: AbstractFactorization
+    data::Matrix
+    regions::Vector #a vector of length n mapping each voxel to a region
+    region_ids::Vector #a vector of length a containing the unique region ids
+    voxels_to_regions::Matrix #a boolean matrix giving a way to translate from voxels to regions, size (a,n)
+    n::Int #number of voxels
+    k::Int
+    a::Int #unumber of regions
+    base_factorization::AbstractFactorization
+    loss::AbstractLoss
+    weight #weight to place on the Allen Region
+end
+AllenFactorization(data::Matrix{<:Real}, regions::Vector{<:Int}, k; loss=SquareLoss(1.0), weight=0) = 
+    AllenFactorization(data, regions, unique(regions), (unique(regions) .== regions'), 
+    length(regions), k, length(unique(regions)), MatrixFactorization(data, k), loss, weight)
+
+#note that Base.size has only 2 entries, which works for the alternating approach for W and H
+Base.size(F::AllenFactorization) = ((size(F.data, 1), F.k), (size(F.data, 2), F.k))
+
+function predict(F::AllenFactorization, params)
+    return predict(F.base_factorization, params)
+end
+
+function gradient(F::AllenFactorization, i::Int, (W, H), resid, dR)
+    gradient!(F.loss, dR, resid)
+
+    # `resid` is of shape (m, n)
+    if i == 1  # Gradient with respect to W, size (m, k)
+        return dR * H
+    elseif i == 2  # Gradient with respect to H, size (n, k)
+        if F.weight == 0
+            return dR' * W
+        else
+            # compute intermediate terms for entropy derivative
+            Hk = sum(H, dims=1) #get the total for each factor, size (1,k)
+            Hn = H ./ Hk #normalize each factor so that it sums to 1, size (n,k)
+            pAK = transpose((F.voxels_to_regions * Hn)) # gives the probability mass factor k gives to region a, size (k,a)
+            expandpAK = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(pAK, (1,F.k,F.a)) #size (n,k,a)
+            expandHk = reshape(ones(F.n), (F.n, 1, 1)) .* reshape(Hk, (1, F.k, 1)) .* reshape(ones(F.a), (1, 1, F.a)) # size(n,k,a)
+            LogpAK = 1 .+ log.(expandpAK .+ floatmin(eltype(H))) #size (n,k,a). Add in floatmin to stablize log
+            expandVtoR = reshape(transpose(F.voxels_to_regions), (F.n, 1, F.a)) .* reshape(ones(F.k), (1, F.k, 1)) #size (n,k,a)
+            U = - LogpAK .* (expandVtoR .- expandpAK) ./ expandHk #size (n,k,a)
+            compU = sum(U, dims=3) #size (n,k,1)
+            return (dR' * W) + F.weight * compU[:, :, 1] #size (n,k)
+        end
+    else
+        error("`MatrixFactorization` only has two parameters.")
+    end
+end
+
+#=End AllenFactorization=#
+
+
+mutable struct CrossEntropyFactorization <: AbstractFactorization
+    data::Matrix
+    k::Int
+    base_factorization::AbstractFactorization
+    loss::AbstractLoss
+    weight #weight to place on cross entropy los
+end
+# CrossEntropyFactorization(data::Matrix{<:Real}, k; weight=1.0) = 
+#     CrossEntropyFactorization(data, k, MatrixFactorization(data, k), SumLoss(weight), weight)
+CrossEntropyFactorization(data, k; weight=1.0) = 
+    CrossEntropyFactorization(data, k, MatrixFactorization(data, k), SumLoss(weight), weight)
+
+CrossEntropyFactorization(drugs::Vector{<:Int}, k) = error()
+
+function residual(F::CrossEntropyFactorization, params) 
+    R = zeros(size(F.data)...)
+    return residual!(F, R, params)
+end
+
+function residual!(F::CrossEntropyFactorization, R, params)
+    P = predict(F, params)
+    @. R = -Y * log(P) # you should understand this expression better, but I don't think this is the residual you want
+    return R
+end
+
+Base.size(F::CrossEntropyFactorization) = ((size(F.data, 1), F.k), (size(F.data, 2), F.k))
+
+function predict(F::CrossEntropyFactorization, params)
+    A = predict(F.base_factorization, params)
+    return row_softmax(A)
+end
+
+function gradient(F::CrossEntropyFactorization, i::Int, (W, H), resid, dA)
+    # Dimensions
+    # M, D = size(F.data)
+
+    # Get drug identities
+    # y = [argmax(Y[m, :]) for m in 1:M]
+
+    # Get non-exponentiated predictions
+    A = predict(F.base_factorization, params)
+
+    # Compute gradient
+    # - ∑_m e_m ∑_d Y_{md} (e_d - σ(a_m))^T
+    # = - (Y - σ(A))
+    dA = F.weight * (row_softmax(A) - Y)
+
+    if i == 1  # Gradient with respect to W, size (m, k)
+        return dA * H
+    elseif i == 2  # Gradient with respect to H, size (d, k)
+        return dA' * W
+    else
+        error("`MatrixFactorization` only has two parameters.")
+    end
+end
+
+
+function row_softmax(A)
+    E = exp.(A)
+    return E ./ sum(E, dims=2)
+end
+
+# function unit(d, D)
+#     # I have no idea what this function is supposed to do
+# end
+
+
 
 
 
 """
-    MatrixFactorization(data, k, loss=SquareLoss(1.0))
+    TensorFactorization(data, k, loss=SquareLoss(1.0))
 
-<<<<<<< HEAD
-Fit a five tensor factorization `W1 ⊗ W2 ⊗ ... ⊗ W5 ≈ data`.
-=======
 Fit a factorization `W1 ⊗ W2 ⊗ ... ⊗ Wr ≈ data`.
->>>>>>> main
 """
 mutable struct TensorFactorization <: AbstractFactorization
     data::Array
@@ -286,6 +382,10 @@ end
     CollectiveFactorization
 
 This is a really useful docstring!
+
+Collective factorization takes in
+* a vector of models
+* the dimensions where the parameters should output
 """
 mutable struct CollectiveFactorization <: AbstractFactorization
     models::Vector{<: AbstractFactorization}
@@ -297,10 +397,23 @@ function Base.getproperty(M::CollectiveFactorization, sym::Symbol)
     if sym === :data
         return [m.data for m in M.models]
     elseif sym === :loss
-        return resids -> sum(((m, r),) -> m.loss(r), zip(M.models, resids))
+        return resids -> sum(((m, r),) -> m.loss(r), zip(M.models, resids)) / length(M.models)
     else
         return getfield(M, sym)
     end
+end
+
+function initialize_random(F::CollectiveFactorization)
+    subparams = initialize_random.(F.models)
+    
+    params = [zeros(dims...) for dims in size(F)]
+    for (θ, modes) in zip(subparams, F.dims)
+        for (θm, m) in zip(θ, modes)
+            params[m] += θm / sum(vcat(F.dims...) .== m)
+        end
+    end
+
+    return params
 end
 
 function Base.size(M::CollectiveFactorization)
@@ -328,7 +441,8 @@ function gradient(M::CollectiveFactorization, i::Int, params, resids, dR)
 
         for (ii, sub_id) in enumerate(subfactor_ids)
             if sub_id == i
-                grad += gradient(m, ii, params[subfactor_ids], resids[model_ind], dR)
+                δ = gradient(m, ii, params[subfactor_ids], resids[model_ind], dR[model_ind])
+                grad += δ  #gradient(m, ii, params[subfactor_ids], resids[model_ind], dR[model_ind])
             end
         end
     end
@@ -337,4 +451,37 @@ function gradient(M::CollectiveFactorization, i::Int, params, resids, dR)
 end
 
 flatten(x) = reduce(vcat, [[xi...] for xi in x])
+
+# """
+#     SemiSupervisedFactorization
+
+# I want to be able to wrap any model with semi-supervision, so we are also using the latent matrix W to predict some outputs
+# So this wrapper needs to be able to take in
+# * another model
+# * something to predict
+
+# # I think the other methods you need to figure out are 
+# predict
+# grad
+# """
+
+# mutable struct SemiSupervisedFactorization <: AbstractFactorization
+#     submodel::AbstractFactorization
+#     y::Vector{Vector}
+# end
+
+# function initialize_random(F::SemiSupervisedFactorization)
+#     subparams = initialize_random.(F.submodel)
+    
+#     params = [zeros(dims...) for dims in size(F)]
+#     for (θ, modes) in zip(subparams, F.dims)
+#         for (θm, m) in zip(θ, modes)
+#             params[m] += θm / sum(vcat(F.dims...) .== m)
+#         end
+#     end
+
+#     return params
+# end
+
+
 
